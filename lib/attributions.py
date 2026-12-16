@@ -345,3 +345,100 @@ def fusiongrad_explainer(
         gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
+
+
+def _resolve_gradcam_layer(model, layer=None):
+    """
+    Returns the module Grad-CAM should hook into.
+      - layer is None -> the last nn.Conv2d in the model,
+      - layer is str  -> resolved via model.get_submodule (e.g. "features.28", "layer4"),
+      - layer is nn.Module.
+    """
+    if layer is None:
+        convs = [m for m in model.modules() if isinstance(m, torch.nn.Conv2d)]
+        if len(convs) == 0:
+            raise ValueError(
+                "Grad-CAM: no nn.Conv2d found in the model, pass `layer` explicitly."
+            )
+        return convs[-1]
+    if isinstance(layer, str):
+        return model.get_submodule(layer)
+    if isinstance(layer, torch.nn.Module):
+        return layer
+    raise TypeError(f"Grad-CAM: unsupported `layer` type: {type(layer)}")
+
+
+def gradcam_explainer(
+    model, inputs, targets, abs=False, normalise=False, *args, **kwargs
+) -> np.ndarray:
+    """
+    Quantus-compatible Grad-CAM explain_func, via captum.LayerGradCam.
+
+    kwargs:
+        layer: str | nn.Module | None.
+        relu_attributions: bool - apply ReLU to the CAM.
+        attribute_to_layer_input: bool - use the layer's input instead of its output (default False).
+        upsample: bool - upsample the CAM to the input's (H, W) (default True).
+        interpolate_mode: str - "bilinear" | "nearest".
+        repeat_channels: bool - return (B, C, H, W) instead of (B, 1, H, W) (default False).
+        device: torch device.
+        use_pullback: bool - use surrogate (pullback) backward, as in the other explainers.
+    Returns:
+        np.ndarray of shape (B, 1, H, W), or (B, C, H, W) if repeat_channels=True.
+    """
+    layer = kwargs.get("layer", None)
+    relu_attributions = kwargs.get("relu_attributions", True)
+    attribute_to_layer_input = kwargs.get("attribute_to_layer_input", False)
+    upsample = kwargs.get("upsample", True)
+    interpolate_mode = kwargs.get("interpolate_mode", "bilinear")
+    repeat_channels = kwargs.get("repeat_channels", False)
+    device = kwargs.get("device", None)
+    use_pullback = kwargs.get("use_pullback", False)
+
+    if device is None:
+        device = next(model.parameters()).device
+
+    model.to(device)
+    model.eval()
+
+    inputs = torch.as_tensor(inputs, dtype=torch.float32, device=device)
+    targets = torch.as_tensor(targets, device=device).long()
+
+    b, c, h, w = inputs.shape
+
+    target_layer = _resolve_gradcam_layer(model, layer)
+
+    if use_pullback:
+        set_module_standard_backward_(model, standard_backward=False)
+
+    try:
+        gradcam = LayerGradCam(model, target_layer)
+        attrs = gradcam.attribute(
+            inputs,
+            target=targets,
+            relu_attributions=relu_attributions,
+            attribute_to_layer_input=attribute_to_layer_input,
+        )  # (B, 1, h', w')
+
+        if upsample and attrs.shape[-2:] != (h, w):
+            attrs = LayerAttribution.interpolate(
+                attrs, (h, w), interpolate_mode=interpolate_mode
+            )
+
+        if repeat_channels:
+            attrs = attrs.expand(-1, c, -1, -1)
+
+        if abs:
+            attrs = attrs.abs()
+
+        explanation = attrs.detach().cpu().numpy().astype(np.float32)
+
+        if normalise:
+            explanation = quantus.normalise_func.normalise_by_negative(explanation)
+
+        return explanation
+
+    finally:
+        if use_pullback:
+            set_module_standard_backward_(model, standard_backward=True)
+
