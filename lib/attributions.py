@@ -514,3 +514,87 @@ def gradcam_explainer(
         if use_pullback:
             set_module_standard_backward_(model, standard_backward=True)
 
+
+
+class _GuidedReLUFunction(torch.autograd.Function):
+
+    @staticmethod
+    def forward(ctx, x):
+        ctx.save_for_backward(x)
+        return x.clamp(min=0)
+
+    @staticmethod
+    def backward(ctx, grad_output):
+        (x,) = ctx.saved_tensors
+        return grad_output.clamp(min=0) * (x > 0).to(grad_output.dtype)
+
+
+def _guided_relu_forward(x):
+    return _GuidedReLUFunction.apply(x)
+
+
+def compute_guided_backprop(model, inputs, targets):
+    
+    patched = []
+    for module in model.modules():
+        if isinstance(module, torch.nn.ReLU):
+            patched.append((module, module.__dict__.get("forward", None)))
+            module.forward = _guided_relu_forward  # instance attribute shadows the class method
+
+    try:
+        with torch.enable_grad():
+            x = inputs.detach().clone().requires_grad_(True)
+            logits = model(x)
+            scores = logits.gather(1, targets.view(-1, 1)).sum()
+            (grads,) = torch.autograd.grad(scores, x)  # (B, C, H, W)
+        return grads.detach()
+
+    finally:
+        for module, original_forward in patched:
+            if original_forward is None:
+                del module.forward  # back to nn.ReLU.forward
+            else:
+                module.forward = original_forward
+
+
+def guided_backprop_explainer(
+    model, inputs, targets, abs=False, normalise=False, *args, **kwargs
+) -> np.ndarray:
+    
+    backend = kwargs.get("backend", "native")
+    device = kwargs.get("device", None)
+    use_pullback = kwargs.get("use_pullback", False)
+
+    if device is None:
+        device = next(model.parameters()).device
+
+    model.to(device)
+    model.eval()
+
+    inputs = torch.as_tensor(inputs, dtype=torch.float32, device=device)
+    targets = torch.as_tensor(targets, device=device).long()
+
+    if use_pullback:
+        set_module_standard_backward_(model, standard_backward=False)
+
+    try:
+        if backend == "native":
+            attrs = compute_guided_backprop(model, inputs, targets)  # (B, C, H, W)
+        elif backend == "captum":
+            attrs = GuidedBackprop(model).attribute(inputs, target=targets)
+        else:
+            raise ValueError("backend must be 'native' or 'captum'.")
+
+        if abs:
+            attrs = attrs.abs()
+
+        explanation = attrs.detach().cpu().numpy().astype(np.float32)
+
+        if normalise:
+            explanation = quantus.normalise_func.normalise_by_negative(explanation)
+
+        return explanation
+
+    finally:
+        if use_pullback:
+            set_module_standard_backward_(model, standard_backward=True)
