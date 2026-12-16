@@ -347,6 +347,78 @@ def fusiongrad_explainer(
             torch.cuda.empty_cache()
 
 
+def compute_gradcam(
+    model,
+    inputs,
+    targets,
+    target_layer,
+    relu_attributions=True,
+    attribute_to_layer_input=False,
+):
+    """
+    4D activation (B, K, h', w').
+
+    Steps:
+      1. forward with a hook on target_layer,
+      2. y_c = logit of the target class for each sample,
+      3. dy_c/dA via torch.autograd.grad (does not touch param.grad),
+      4. alpha_k = mean of dy_c/dA_k over (h', w')  -> (B, K, 1, 1),
+      5. CAM = sum_k alpha_k * A_k  -> (B, 1, h', w'),
+      6. optional ReLU.
+    Returns:
+        torch.Tensor (B, 1, h', w'), detached.
+    """
+
+    stored = {}
+
+    def _hook(module, inp, out):
+        if attribute_to_layer_input:
+            acts = inp[0]
+        else:
+            acts = out
+        if not isinstance(acts, torch.Tensor):
+            raise TypeError(
+                "Grad-CAM: target layer must take/return a single tensor, "
+                f"got {type(acts)}."
+            )
+        stored["acts"] = acts
+        if not attribute_to_layer_input:
+            # Return a copy so that later in-place ops (e.g. ReLU(inplace=True))
+            # cannot overwrite the stored activations.
+            return out.clone()
+
+    handle = target_layer.register_forward_hook(_hook)
+    try:
+        with torch.enable_grad():
+            # Make sure the graph reaches the layer even if all params are frozen.
+            x = inputs.detach().clone().requires_grad_(True)
+
+            logits = model(x)  # (B, num_classes)
+
+            # Samples are independent (model.eval()), so the gradient of the sum
+            # w.r.t. A[i] equals dy_c[i]/dA[i] for every sample i.
+            scores = logits.gather(1, targets.view(-1, 1)).sum()
+
+            acts = stored["acts"]
+            if acts.dim() != 4:
+                raise ValueError(
+                    f"Grad-CAM expects 4D activations (B, K, h, w), got {tuple(acts.shape)}."
+                )
+
+            (grads,) = torch.autograd.grad(scores, acts)  # (B, K, h', w')
+
+        weights = grads.mean(dim=(2, 3), keepdim=True)  # alpha_k: (B, K, 1, 1)
+        cam = (weights * acts).sum(dim=1, keepdim=True)  # (B, 1, h', w')
+
+        if relu_attributions:
+            cam = torch.relu(cam)
+
+        return cam.detach()
+
+    finally:
+        handle.remove()
+
+
 def _resolve_gradcam_layer(model, layer=None):
     """
     Returns the module Grad-CAM should hook into.
