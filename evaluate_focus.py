@@ -274,7 +274,10 @@ def evaluate_mosaics(
                 device=device,
                 **explain_kwargs,
             )
-            relevances = mosaics.images * attributions
+            if explainer_name in {"GradCAM", "Occlusion", "RISE"}:
+                relevances = attributions
+            else:
+                relevances = mosaics.images * attributions
             scores = metric(
                 model=model,
                 x_batch=mosaics.images,
@@ -335,7 +338,7 @@ def main(args):
         fill_default_temperatures=True,
     )
 
-    explainers = default_explainers(EXPLAINER_NAMES)
+    explainers = default_explainers(args.explainers or EXPLAINER_NAMES, seed=args.seed)
     metric = quantus.Focus(
         abs=False,
         normalise=False,
@@ -370,6 +373,9 @@ if __name__ == "__main__":
         "--output_file",
         required=True,
         help="Output path without the extension or model name.",
+    )
+    parser.add_argument(
+        "--explainers", nargs="+", help="Run only the listed explainers."
     )
     parser.add_argument("--model_name", default="resnet50")
     parser.add_argument(

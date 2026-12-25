@@ -45,7 +45,7 @@ def main(args):
     # metrics_filter = ["monotonicity_correlation", "faithfulness_correlation"]
     # metrics_filter = ["infidelity"]
 
-    explainers = default_explainers(explainers_filter)
+    explainers = default_explainers(args.explainers or explainers_filter, seed=args.seed)
     metrics = default_metrics(metrics_filter)
 
     evaluator = QuantusEvaluator(
@@ -71,6 +71,9 @@ if __name__ == "__main__":
         help="Path to save the results CSV file. Don't include .pkl extension nor the model name.",
     )
 
+    parser.add_argument(
+        "--explainers", nargs="+", help="Run only the listed explainers."
+    )
     parser.add_argument("--model_name", type=str, required=False, default="resnet50")
     parser.add_argument(
         "--model_source",

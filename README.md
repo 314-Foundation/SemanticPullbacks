@@ -68,6 +68,29 @@ comparisons, counterfactuals, and feature accentuations. Figures generated from
 these experiments are stored in `media/`. Use `notebooks/verify_results.ipynb`
 to inspect the saved results and reproduce the summary tables.
 
+### Optional comparison methods
+
+Both `evaluate_quantus.py` and `evaluate_focus.py` accept `--explainers` to
+select the complete list for a run. In Quantus this overrides the explainer
+list from `--test_mode` while keeping its smaller metric set.
+
+```bash
+python evaluate_quantus.py --output_file results/comparison --dataset imagenette --model_name resnet50 --batch_size 2 --n_batches 1 --test_mode --explainers Gradient SoftPullback GradCAM GuidedBackprop Occlusion
+```
+
+- `GradCAM` uses the last registered Conv2d output, applies ReLU and upsamples
+  bilinearly. Check the target layer for each architecture. In Python, set
+  `layer` to a module or its path in the wrapped model.
+- `GuidedBackprop` gates gradients at nn.ReLU modules. Omit it for GELU-only
+  architectures such as PVT. Functional ReLUs are unsupported.
+- `Occlusion` measures target logit drops using 8×8 windows, stride 4 and
+  a zero baseline (3025 masked images per 224×224 input).
+- `RISE` uses 4000 random 7×7 grids, keep probability 0.5 and softmax scores.
+  It reuses the same masks for a given seed across metric calls.
+
+The last two methods can be expensive, especially with MaxSensitivity.
+Run the small synthetic CPU tests with `python -m unittest discover -s tests`.
+
 ## Additional experiments
 
 ### Hyperparameter ablations
@@ -105,11 +128,10 @@ in two randomly chosen quadrants, and places one distractor image in each
 remaining quadrant. Each source image is resized to `112x112` before the four
 tiles are combined into a `224x224` model input.
 
-Because the attribution maps represent signed changes in an input space
-normalised to `[-1, 1]`, they are first converted into relevance maps using the
-element-wise input-attribution product. The resulting relevance maps are passed
-to the standard Quantus Focus metric with `abs=False` and `normalise=False`.
-Focus retains only positive input-attribution relevance and measures the share
+Focus uses the spatial relevance maps from GradCAM, Occlusion and RISE
+directly. For the other methods, including GuidedBackprop, the script uses
+the element-wise input-attribution product. Quantus Focus runs with
+`abs=False` and `normalise=False` and measures the share of positive relevance
 located in the two target quadrants, so the score remains in `[0, 1]`.
 
 For a visual smoke test, run `notebooks/focus.ipynb`. It prints the target

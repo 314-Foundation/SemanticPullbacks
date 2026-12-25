@@ -31,12 +31,17 @@ short_titles_map = {
     "IntegratedGradients": "IG",
     "GradientShap": "GradShap",
     "DeepLift": "DeepLift",
+    "GradCAM": "Grad-CAM",
+    "GuidedBackprop": "Guided BP",
+    "Occlusion": "Occlusion",
+    "RISE": "RISE",
 }
 
 DEFAULT_EXPLAINERS = (
     "Gradient", "SoftPullback", "GradientAscent", "PullbackAscent",
     "SmoothGrad", "SmoothPullback", "FusionGrad", "FusionPullback",
     "IntegratedGradients", "GradientShap", "DeepLift",
+    "GradCAM", "GuidedBackprop", "Occlusion", "RISE",
 )
 
 def _bootstrap_mean_ci(

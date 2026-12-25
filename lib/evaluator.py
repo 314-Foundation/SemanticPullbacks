@@ -14,6 +14,12 @@ from lib.attributions import (
     quantus_pullback_ascent_diff_explain_func,
     smoothgrad_explainer,
 )
+from lib.baseline_explainers import (
+    gradcam_explainer,
+    guided_backprop_explainer,
+    occlusion_explainer,
+    rise_explainer,
+)
 from lib.defaults import get_default_kwargs
 from lib.helpers import l2_normalize_batch_numpy
 from lib.metrics import FaithfulnessCorrelationPatches, InfidelityOptimalScaling
@@ -23,6 +29,7 @@ def default_explainers(
     filter_explainers=None,
     pga_kwargs_counterfactual=None,
     reduce_axes=False,
+    seed=314,
 ):
     temperatures, default_pga_kwargs_counterfactual, pga_kwargs_grad, pga_kwargs_adv = (
         get_default_kwargs()
@@ -226,7 +233,6 @@ def default_explainers(
         #     {"method": "Deconvolution", "reduce_axes": reduce_axes},
         # ),
         # "Lime": (quantus.explain, {"method": "Lime"}),  # way slower than others
-        # # "Occlusion": (quantus.explain, {"method": "Occlusion"}),  # very, very slow
         # "KernelShap": (quantus.explain, {"method": "KernelShap"}),  # slow and bad
         # "LRP": (
         #     quantus.explain,
@@ -247,9 +253,18 @@ def default_explainers(
     }
 
     if filter_explainers is not None:
-        explainers = {
-            name: explainers[name] for name in filter_explainers if name in explainers
-        }
+        # Opt in explicitly: perturbation methods are expensive, and guided
+        # backpropagation only applies to networks with ReLU modules.
+        explainers.update({
+            "GradCAM": (gradcam_explainer, {}),
+            "GuidedBackprop": (guided_backprop_explainer, {}),
+            "Occlusion": (occlusion_explainer, {}),
+            "RISE": (rise_explainer, {"seed": seed}),
+        })
+        unknown = set(filter_explainers) - explainers.keys()
+        if unknown:
+            raise ValueError(f"Unknown explainers: {sorted(unknown)}")
+        explainers = {name: explainers[name] for name in filter_explainers}
 
     return explainers
 
