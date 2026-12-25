@@ -25,6 +25,17 @@ from lib.helpers import l2_normalize_batch_numpy
 from lib.metrics import FaithfulnessCorrelationPatches, InfidelityOptimalScaling
 
 
+def notebook_baselines(model, include_rise=False):
+    """Select comparison methods supported by the loaded backbone."""
+    names = ["GradCAM"]
+    if any(isinstance(module, torch.nn.ReLU) for module in model.modules()):
+        names.append("GuidedBackprop")
+    names.append("Occlusion")
+    if include_rise:
+        names.append("RISE")
+    return names
+
+
 def default_explainers(
     filter_explainers=None,
     pga_kwargs_counterfactual=None,
@@ -258,7 +269,10 @@ def default_explainers(
         explainers.update({
             "GradCAM": (gradcam_explainer, {}),
             "GuidedBackprop": (guided_backprop_explainer, {}),
-            "Occlusion": (occlusion_explainer, {}),
+            "Occlusion": (
+                occlusion_explainer,
+                {"window": (32, 32), "stride": (16, 16)},
+            ),
             "RISE": (rise_explainer, {"seed": seed}),
         })
         unknown = set(filter_explainers) - explainers.keys()

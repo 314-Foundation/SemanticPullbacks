@@ -78,13 +78,16 @@ list from `--test_mode` while keeping its smaller metric set.
 python evaluate_quantus.py --output_file results/comparison --dataset imagenette --model_name resnet50 --batch_size 2 --n_batches 1 --test_mode --explainers Gradient SoftPullback GradCAM GuidedBackprop Occlusion
 ```
 
-- `GradCAM` uses the last registered Conv2d output, applies ReLU and upsamples
-  bilinearly. Check the target layer for each architecture. In Python, set
-  `layer` to a module or its path in the wrapped model.
+- `GradCAM` uses ResNet's last residual block (`layer4[-1]`), VGG's last
+  ReLU before pooling (`features[-2]`), or PVT-v2's final spatial stage
+  (`stages[-1]`). Other models default to the last registered Conv2d.
+  The map is rectified and upsampled bilinearly. Override `layer` in Python
+  with a module or its path in the wrapped model (e.g. `"1.layer4.2.conv3"`).
 - `GuidedBackprop` gates gradients at nn.ReLU modules. Omit it for GELU-only
   architectures such as PVT. Functional ReLUs are unsupported.
-- `Occlusion` measures target logit drops using 8×8 windows, stride 4 and
-  a zero baseline (3025 masked images per 224×224 input).
+- Both evaluation scripts run `Occlusion` with 32×32 windows, stride 16 and
+  a zero baseline (169 masked images per 224×224 input). The score is the
+  target logit drop.
 - `RISE` uses 4000 random 7×7 grids, keep probability 0.5 and softmax scores.
   It reuses the same masks for a given seed across metric calls.
 
@@ -92,6 +95,29 @@ The last two methods can be expensive, especially with MaxSensitivity.
 Run the small synthetic CPU tests with `python -m unittest discover -s tests`.
 
 ## Additional experiments
+
+### PVT-v2-B1 component ablation
+
+Run the five single-backward variants on the same 1000 ImageNet validation
+images and 1000 Focus mosaics:
+
+```bash
+python evaluate_pvt_components.py --output_file results/ablations/pvt_components --batch_size 20 --n_batches 50 --seed 314
+```
+
+`Gradient` uses standard backward everywhere. `PB-GELU`, `PB-LayerNorm`
+and `PB-Attention` each switch on one family of pullback rules across all
+stages. `PB-All` activates all three. LayerNorm includes the norms inside
+attention modules. GELU and attention use temperature 1 throughout.
+The script checks first-batch logits against the original model and the
+standard-backward control, and resets random seeds before each run.
+
+The script saves per-example scores in `<output_file>.pkl` after each
+configuration. The `_paired_explainers.csv` and `_paired_explainers_table.csv`
+files report differences from Gradient and 95% paired bootstrap intervals.
+For a quick check, use a separate output prefix and add
+`--dataset imagenette --batch_size 2 --n_batches 1 --test_mode` to run only
+Faithfulness Correlation, Random Logit and Focus.
 
 ### Hyperparameter ablations
 

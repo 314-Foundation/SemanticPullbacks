@@ -6,6 +6,9 @@ import numpy as np
 import quantus
 import torch
 from captum.attr import GuidedBackprop, LayerAttribution, LayerGradCam, Occlusion
+from timm.models.pvt_v2 import PyramidVisionTransformerV2
+from torchvision.models.resnet import ResNet
+from torchvision.models.vgg import VGG
 
 from lib.surrogates import SurrogateModule
 
@@ -103,11 +106,20 @@ def compute_gradcam(
 def _resolve_gradcam_layer(model, layer=None):
     """
     Returns the module Grad-CAM should hook into.
-      - layer is None -> the last nn.Conv2d in the model,
+      - layer is None -> architecture-specific spatial features, else last Conv2d,
       - layer is str  -> resolved via model.get_submodule (e.g. "features.28", "layer4"),
       - layer is nn.Module.
     """
     if layer is None:
+        # Also find backbones inside the ImageNet preprocessing wrapper.
+        for backbone in model.modules():
+            if isinstance(backbone, ResNet):
+                return backbone.layer4[-1]  # Includes the residual connection.
+            if isinstance(backbone, VGG):
+                return backbone.features[-2]  # Last ReLU before max pooling.
+            if isinstance(backbone, PyramidVisionTransformerV2):
+                return backbone.stages[-1]  # Tokens reshaped back to NCHW.
+
         convs = [m for m in model.modules() if isinstance(m, torch.nn.Conv2d)]
         if len(convs) == 0:
             raise ValueError(

@@ -239,6 +239,12 @@ def format_positions(positions):
     )
 
 
+def focus_relevance(explainer_name, images, attributions):
+    if explainer_name in {"GradCAM", "Occlusion", "RISE"}:
+        return attributions
+    return images * attributions
+
+
 def evaluate_mosaics(
     model,
     dataset,
@@ -274,10 +280,7 @@ def evaluate_mosaics(
                 device=device,
                 **explain_kwargs,
             )
-            if explainer_name in {"GradCAM", "Occlusion", "RISE"}:
-                relevances = attributions
-            else:
-                relevances = mosaics.images * attributions
+            relevances = focus_relevance(explainer_name, mosaics.images, attributions)
             scores = metric(
                 model=model,
                 x_batch=mosaics.images,

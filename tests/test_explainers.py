@@ -2,9 +2,12 @@ import unittest
 
 import numpy as np
 import torch
+from timm.models.pvt_v2 import PyramidVisionTransformerV2
 from torch import nn
+from torchvision.models import resnet50, vgg11_bn
 
-from lib.baseline_explainers import upsample_rise_masks
+from lib.baseline_explainers import _resolve_gradcam_layer, upsample_rise_masks
+from lib.dataset import wrap_imagenet_model
 from lib.evaluator import QuantusEvaluator, default_explainers
 from lib.surrogates import soften_module_inplace_
 
@@ -25,10 +28,55 @@ class ExplainerTests(unittest.TestCase):
         self.x = torch.randn(2, 3, 9, 11)
         self.y = torch.tensor([0, 1])
         self.methods = default_explainers(["GradCAM", "GuidedBackprop", "Occlusion", "RISE"])
+        # Scale the evaluation windows down for the 9x11 test images.
+        self.methods["Occlusion"][1].update(window=(8, 8), stride=(4, 4))
+
+    def test_occlusion_evaluation_budget(self):
+        fn, options = default_explainers(["Occlusion"])["Occlusion"]
+        model = nn.Sequential(nn.AvgPool2d(32), nn.Flatten(), nn.Linear(147, 2))
+        x = torch.randn(1, 3, 224, 224)
+        sizes = []
+        handle = model.register_forward_pre_hook(
+            lambda module, inputs: sizes.append(len(inputs[0]))
+        )
+        try:
+            actual = fn(model, x, self.y[:1], batch_size=16, **options)
+        finally:
+            handle.remove()
+        self.assertEqual(sum(sizes), 1 + 169)  # Original plus masked inputs.
+        reference = fn(model, x, self.y[:1], backend="captum", batch_size=16, **options)
+        np.testing.assert_allclose(actual, reference, atol=1e-7, rtol=1e-5)
 
     def explain(self, name, **options):
         fn, defaults = self.methods[name]
         return fn(self.model, self.x, self.y, **{**defaults, **options})
+
+    def test_gradcam_cnn_layers(self):
+        # Inspect the real module trees without allocating pretrained-size weights.
+        with torch.device("meta"):
+            resnet = resnet50(weights=None)
+            vgg = vgg11_bn(weights=None)
+        wrapped = wrap_imagenet_model(resnet)
+        self.assertIs(_resolve_gradcam_layer(wrapped), resnet.layer4[-1])
+        self.assertIs(_resolve_gradcam_layer(wrapped, "1.layer4.2.conv3"), resnet.layer4[-1].conv3)
+        self.assertIs(_resolve_gradcam_layer(wrap_imagenet_model(vgg)), vgg.features[-2])
+        self.assertIsInstance(vgg.features[-2], nn.ReLU)
+        self.assertIs(_resolve_gradcam_layer(vgg, vgg.avgpool), vgg.avgpool)
+
+    def test_gradcam_pvt_spatial_output(self):
+        pvt = PyramidVisionTransformerV2(
+            depths=(1, 1, 1, 1), embed_dims=(4, 8, 16, 32), num_classes=2
+        )
+        self.model = wrap_imagenet_model(pvt).eval()
+        soften_module_inplace_(self.model, standard_backward=True)
+        self.assertIs(_resolve_gradcam_layer(self.model), pvt.stages[-1])
+        self.x = torch.randn(2, 3, 64, 96)
+        options = dict(upsample=False, relu_attributions=False)
+        cam = self.explain("GradCAM", **options)
+        self.assertEqual(cam.shape, (2, 1, 2, 3))
+        self.assertGreater(np.abs(cam).max(), 0)
+        reference = self.explain("GradCAM", backend="captum", **options)
+        np.testing.assert_allclose(cam, reference, atol=1e-7, rtol=1e-5)
 
     def test_matches_captum(self):
         for name, options in [

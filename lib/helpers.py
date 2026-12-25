@@ -67,13 +67,14 @@ def plot_example_grid(
     npimg = npimg.numpy()
 
     H, W = npimg.shape[:2]
-    img_h = H // (len(X) // nrow)
-    img_w = W // nrow
+    n_rows = (len(X) + nrow - 1) // nrow
+    img_h = H // n_rows
+    img_w = W // min(len(X), nrow)
 
     if figsize is not None:
         plt.figure(figsize=figsize, dpi=dpi)
     else:
-        plt.figure(figsize=(min(20, 3.5 * nrow), 3.5 * (len(X) // nrow + 1)), dpi=dpi)
+        plt.figure(figsize=(min(20, 3.5 * nrow), 3.5 * (n_rows + 1)), dpi=dpi)
 
     plt.imshow(npimg, cmap=cmap or ("gray" if npimg.shape[-1] == 1 else None))
 
@@ -93,7 +94,6 @@ def plot_example_grid(
 
     # Add row titles
     if row_titles is not None:
-        n_rows = len(X) // nrow
         for i, row_title in enumerate(row_titles):
             y_center = i * img_h + img_h / 2
             plt.text(
