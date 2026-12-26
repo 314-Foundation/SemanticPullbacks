@@ -96,6 +96,43 @@ Run the small synthetic CPU tests with `python -m unittest discover -s tests`.
 
 ## Additional experiments
 
+### Targeted counterfactuals
+
+Compare GradientAscent (GA) and PullbackAscent (PA) on the same 1000 ImageNet
+validation images under a shared L2 budget. Run from the repository root:
+
+```bash
+python evaluate_counterfactuals.py --output_file results/counterfactuals/imagenet --batch_size 20 --n_batches 50 --steps 1 5 10 --alpha 20 --eps 20 --seed 314
+```
+
+By default, ResNet-50, VGG11-BN and PVT-v2-B1 stay on the selected device.
+Each model generates counterfactuals evaluated by all selected classifiers.
+Pass a single model to skip transfer. For a small MPS transfer test:
+
+```bash
+python evaluate_counterfactuals.py --dataset imagenette --models mobilenet_v3_small resnet18 --steps 1 5 --eps 20 --batch_size 2 --n_batches 1 --output_file results/cf_smoke
+```
+
+Each image gets one random ImageNet target excluding its label and every
+selected model's original top-1 prediction. For each method and source,
+PGA takes L2-normalized steps of length `--alpha` and projects onto the L2
+ball of radius `--eps` around the original image after every step. Both
+parameters use input coordinates in [-1, 1]. Each requested snapshot is
+clipped to this range for scoring without changing the next ascent step.
+
+- `logit_gain` is the change in the source model's target logit.
+- `success` is the fraction of all examples classified as the target.
+- `l2` reports the actual perturbation norm after clipping, which may be
+  smaller than the shared upper bound.
+- `transfer_<model>` measures target success on a different classifier over
+  **all** examples, including source failures. `transfer_mean` averages the
+  other classifiers per image.
+
+The script saves per-image scores to `<output_file>.pkl` after each batch.
+The final `<output_file>_summary.csv` reports GA and PA means and paired
+PA − GA differences with 95% bootstrap intervals over images. Use a separate
+prefix for each run. A new run starts from the first batch.
+
 ### PVT-v2-B1 component ablation
 
 Run the five single-backward variants on the same 1000 ImageNet validation
