@@ -12,6 +12,7 @@ import torch
 from quantus.functions.mosaic_func import build_single_mosaic
 from torch.nn import functional as F
 
+from lib.checkpoint import save_checkpoint
 from lib.defaults import get_default_kwargs
 from lib.evaluator import default_explainers
 from lib.setup import setup_notebook
@@ -314,7 +315,7 @@ def evaluate_mosaics(
                 )
 
         # Focus runs can be long, so checkpoint after each evaluation batch.
-        pd.DataFrame(rows).to_pickle(f"{output_file}.pkl")
+        save_checkpoint(pd.DataFrame(rows), f"{output_file}.pkl")
 
     return pd.DataFrame(rows)
 

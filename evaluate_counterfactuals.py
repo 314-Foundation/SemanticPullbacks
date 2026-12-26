@@ -9,6 +9,7 @@ import pandas as pd
 import torch
 
 from evaluate_ablations import seed_everything
+from lib.checkpoint import save_checkpoint
 from lib.defaults import get_default_kwargs
 from lib.pga import PGA
 from lib.results import _bootstrap_mean_ci
@@ -198,7 +199,7 @@ def main(args):
         offset += len(images)
         results = pd.concat(frames, ignore_index=True)
         results.attrs.update(seed=args.seed, dataset=args.dataset, models=args.models)
-        results.to_pickle(path)
+        save_checkpoint(results, path)
         print(
             f"Saved batch {i}/{args.n_batches} ({offset} images) to {path}", flush=True
         )

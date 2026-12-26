@@ -4,6 +4,7 @@ import os
 import pandas as pd
 import torch
 
+from lib.checkpoint import save_checkpoint
 from lib.defaults import get_default_kwargs
 from lib.evaluator import QuantusEvaluator, default_explainers, default_metrics
 from lib.setup import setup_notebook
@@ -54,11 +55,14 @@ def main(args):
         explainers,
         device=device,
     )
-    results = evaluator.evaluate_loader(loader, n_batches=args.n_batches)
-
     output_file = f"{args.output_file}_model_name={args.model_name}"
-    df = evaluator.as_dataframe(results)
-    evaluator.save_results(df, output_file)
+    evaluator.evaluate_loader(
+        loader,
+        n_batches=args.n_batches,
+        on_batch=lambda scores: save_checkpoint(
+            evaluator.as_dataframe(scores), f"{output_file}.pkl"
+        ),
+    )
     print(f"Results saved to {output_file}")
 
 

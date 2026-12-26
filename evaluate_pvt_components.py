@@ -10,6 +10,7 @@ from torch import nn
 
 from evaluate_ablations import seed_everything, take_batches
 from evaluate_ablations_focus import evaluate_focus_batches, take_focus_batches
+from lib.checkpoint import save_checkpoint
 from lib.evaluator import QuantusEvaluator, default_explainers, default_metrics
 from lib.results import paired_explainer_differences
 from lib.setup import setup_notebook
@@ -108,16 +109,25 @@ def main(args):
             explainers,
             device=device,
         )
-        scores = evaluator.evaluate_loader(batches, n_batches=args.n_batches)
+        def checkpoint(partial):
+            current = evaluator.as_dataframe(partial)
+            save_checkpoint(pd.concat([*rows, current]), output)
+
+        scores = evaluator.evaluate_loader(
+            batches, n_batches=args.n_batches, on_batch=checkpoint
+        )
         focus = quantus.Focus(
             abs=False,
             normalise=False,
             return_aggregate=False,
             disable_warnings=True,
         )
-        scores.update(evaluate_focus_batches(model, mosaics, explainers, focus, device))
+        focus_scores = evaluate_focus_batches(
+            model, mosaics, explainers, focus, device,
+            on_batch=lambda partial: checkpoint({**scores, **partial}),
+        )
+        scores.update(focus_scores)
         rows.append(evaluator.as_dataframe(scores))
-        pd.concat(rows).to_pickle(output)
         print(f"Saved {name} to {output}", flush=True)
 
     pairs = [

@@ -27,9 +27,10 @@ from lib.metrics import FaithfulnessCorrelationPatches, InfidelityOptimalScaling
 
 def notebook_baselines(model, include_rise=False):
     """Select comparison methods supported by the loaded backbone."""
-    names = ["GradCAM"]
+    names = []
     if any(isinstance(module, torch.nn.ReLU) for module in model.modules()):
         names.append("GuidedBackprop")
+    names.append("GradCAM")
     names.append("Occlusion")
     if include_rise:
         names.append("RISE")
@@ -266,15 +267,17 @@ def default_explainers(
     if filter_explainers is not None:
         # Opt in explicitly: perturbation methods are expensive, and guided
         # backpropagation only applies to networks with ReLU modules.
-        explainers.update({
-            "GradCAM": (gradcam_explainer, {}),
-            "GuidedBackprop": (guided_backprop_explainer, {}),
-            "Occlusion": (
-                occlusion_explainer,
-                {"window": (32, 32), "stride": (16, 16)},
-            ),
-            "RISE": (rise_explainer, {"seed": seed}),
-        })
+        explainers.update(
+            {
+                "GuidedBackprop": (guided_backprop_explainer, {}),
+                "GradCAM": (gradcam_explainer, {}),
+                "Occlusion": (
+                    occlusion_explainer,
+                    {"window": (32, 32), "stride": (16, 16)},
+                ),
+                "RISE": (rise_explainer, {"seed": seed}),
+            }
+        )
         unknown = set(filter_explainers) - explainers.keys()
         if unknown:
             raise ValueError(f"Unknown explainers: {sorted(unknown)}")
@@ -511,7 +514,7 @@ class QuantusEvaluator:
 
         return results
 
-    def evaluate_loader(self, data_loader, n_batches=1) -> Dict[str, Dict[str, list]]:
+    def evaluate_loader(self, data_loader, n_batches=1, on_batch=None) -> Dict[str, Dict[str, list]]:
         all_results = {}
         for batch_idx, (x_batch, y_batch) in enumerate(data_loader):
 
@@ -536,6 +539,8 @@ class QuantusEvaluator:
                         all_results[metric_name][explainer_name] = []
                     all_results[metric_name][explainer_name].extend(scores)
 
+            if on_batch is not None:
+                on_batch(all_results)
             if batch_idx + 1 >= n_batches:
                 break
 
