@@ -98,40 +98,37 @@ Run the small synthetic CPU tests with `python -m unittest discover -s tests`.
 
 ### Targeted counterfactuals
 
-Compare GradientAscent (GA) and PullbackAscent (PA) on the same 1000 ImageNet
-validation images under a shared L2 budget. Run from the repository root:
+Run the paired targeted flip experiment for 100 ImageNet images from the
+repository root. The fast and full profiles also include this job as `cf_flip`.
 
 ```bash
-python evaluate_counterfactuals.py --output_file results/counterfactuals/imagenet --batch_size 20 --n_batches 50 --steps 1 5 10 --alpha 20 --eps 20 --seed 314
+python evaluate_counterfactuals.py --output_file results/counterfactuals/flip_100 --batch_size 20 --n_batches 5 --max_steps 100 --alpha 2 --seed 314
 ```
 
-By default, ResNet-50, VGG11-BN and PVT-v2-B1 stay on the selected device.
-Each model generates counterfactuals evaluated by all selected classifiers.
-Pass a single model to skip transfer. For a small MPS transfer test:
+By default, ResNet-50, VGG11-BN and PVT-v2-B1 each act as a source and as
+transfer models. For a small smoke test use `--dataset imagenette --models
+mobilenet_v3_small resnet18 --batch_size 2 --n_batches 1`.
 
-```bash
-python evaluate_counterfactuals.py --dataset imagenette --models mobilenet_v3_small resnet18 --steps 1 5 --eps 20 --batch_size 2 --n_batches 1 --output_file results/cf_smoke
-```
+Each image gets one random target excluding its label and all clean predictions.
+Both methods maximize that target logit with L2-normalized updates, clipping
+each iterate to [-1, 1]. No fixed epsilon is imposed. Each sample stops on the
+first target top-1 hit. This estimates the L2 at a discrete hit along the
+trajectory, not the minimum distance to a decision boundary.
 
-Each image gets one random ImageNet target excluding its label and every
-selected model's original top-1 prediction. For each method and source,
-PGA takes L2-normalized steps of length `--alpha` and projects onto the L2
-ball of radius `--eps` around the original image after every step. Both
-parameters use input coordinates in [-1, 1]. Each requested snapshot is
-clipped to this range for scoring without changing the next ascent step.
+The raw pickle is checkpointed per batch. For failed attempts, steps counts
+iterations used and flip measurements are missing. Summary CSV stages:
 
-- `logit_gain` is the change in the source model's target logit.
-- `success` is the fraction of all examples classified as the target.
-- `l2` reports the actual perturbation norm after clipping, which may be
-  smaller than the shared upper bound.
-- `transfer_<model>` measures target success on a different classifier over
-  **all** examples, including source failures. `transfer_mean` averages the
-  other classifiers per image.
+- `all`: source target success over every attempt.
+- `flip`: first-hit steps, L2, logit gain and transfer for double successes.
+- `matched`: continue the smaller-norm hit to the larger first-hit L2,
+  interpolating the crossing step. The original step limit includes this
+  continuation. Exclude unmatched pairs here only. Recheck source success.
 
-The script saves per-image scores to `<output_file>.pkl` after each batch.
-The final `<output_file>_summary.csv` reports GA and PA means and paired
-PA − GA differences with 95% bootstrap intervals over images. Use a separate
-prefix for each run. A new run starts from the first batch.
+Transfer requires top-1 prediction of the same target on a different model.
+`gain_<model>` is the change in that model's target logit relative to clean.
+The CSV reports paired counts, means and PA minus GA with 95% bootstrap
+intervals. Each image contributes once per source and stage. Transfer alone
+does not establish perceptual or semantic validity.
 
 ### PVT-v2-B1 component ablation
 

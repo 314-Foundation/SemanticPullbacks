@@ -17,19 +17,15 @@ def _full_jobs(samples, batch_size):
     batches = ["--n_batches", str(samples // batch_size)]
     yield "pvt", "evaluate_pvt_components.py", "pvt_components", batches
     yield (
-        "cf",
+        "cf_flip",
         "evaluate_counterfactuals.py",
-        "counterfactuals",
+        "counterfactuals_flip",
         [
             *batches,
-            "--steps",
-            "1",
-            "5",
-            "10",
-            "--eps",
-            "20",
+            "--max_steps",
+            "100",
             "--alpha",
-            "20",
+            "2",
             "--models",
             *MODELS,
         ],
