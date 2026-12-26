@@ -363,7 +363,7 @@ def occlusion_explainer(
         stride: (h, w) step, default (4, 4).
         baseline: float value put into the patch, default 0.
         use_softmax: bool - (default False = logits).
-        batch_size: default 256.
+        batch_size: default 16 on MPS, 256 elsewhere.
         repeat_channels: bool - default False.
         device: torch device.
     Returns:
@@ -374,12 +374,12 @@ def occlusion_explainer(
     stride = tuple(kwargs.get("stride", (4, 4)))
     baseline = kwargs.get("baseline", 0.0)
     use_softmax = kwargs.get("use_softmax", False)
-    batch_size = kwargs.get("batch_size", 256)
     repeat_channels = kwargs.get("repeat_channels", False)
     device = kwargs.get("device", None)
 
     if device is None:
         device = next(model.parameters()).device
+    batch_size = kwargs.get("batch_size", 16 if torch.device(device).type == "mps" else 256)
 
     model.to(device)
     model.eval()

@@ -235,6 +235,23 @@ An explicit `--model_source` is supported only with a single model.
 
 ## Inspecting and comparing saved results
 
+Start with [rebuttal.ipynb](notebooks/rebuttal.ipynb) for new experiments.
+The default `RUN = []` reads results without loading models or rewriting files.
+
+1. Choose `PROFILE = "smoke"` (two Imagenette images) or `"full"` (1000
+   ImageNet images). The job list shows filenames under `results/rebuttal/<profile>/`.
+2. Set `RUN = ["cf"]` for counterfactuals, `["pvt"]` for the component ablation,
+   or pick a baseline job from the list. For example, `focus_cam.resnet18`
+   runs Grad-CAM and Guided Backprop in the smoke profile. Occlusion runs
+   separately. Each job uses the kernel's Python and writes its own log.
+3. Reset `RUN = []` and refresh the results cells. To review a RunPod run
+   locally, copy the output folder with its pickles and CSVs, keeping the
+   filenames and timestamps, and select the same profile.
+
+Existing pickles are skipped, including **partial** checkpoints. Choose a new
+`OUT` directory to restart or change settings. To run a job outside Jupyter,
+print its command with `print(shlex.join(jobs["pvt"][0]))` on the target machine.
+
 Run `notebooks/verify_results.ipynb` to create the comparison tables and paired
 analyses from the saved files. Its input paths are explicit in the cells;
 update them when analysing a new evaluation run.

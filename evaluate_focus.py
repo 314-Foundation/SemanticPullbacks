@@ -337,7 +337,9 @@ def main(args):
     soften_module_inplace_(
         model,
         temperatures=temperatures,
-        standard_backward=False,
+        # Pullback explainers opt in per call. Standalone baselines use the
+        # ordinary forward, avoiding soft pooling on large occlusion batches.
+        standard_backward=True,
         fill_default_temperatures=True,
     )
 
