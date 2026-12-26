@@ -1,4 +1,4 @@
-"""Run the 14 ImageNet rebuttal jobs. Retry failed jobs with the same command."""
+"""Run ImageNet rebuttal jobs. Retry failed jobs with the same command."""
 
 import argparse
 import logging
@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent
 MODELS = ("resnet50", "vgg11_bn", "pvt_v2_b1")
 
 
-def jobs(samples, batch_size):
+def _full_jobs(samples, batch_size):
     batches = ["--n_batches", str(samples // batch_size)]
     yield "pvt", "evaluate_pvt_components.py", "pvt_components", batches
     yield (
@@ -57,6 +57,27 @@ def jobs(samples, batch_size):
                         *count,
                     ],
                 )
+
+
+def jobs(samples, batch_size, profile="full"):
+    """Keep the original full run and partition only Occlusion's Quantus metrics."""
+    if profile not in ("full", "fast", "slow"):
+        raise ValueError(f"Unknown profile: {profile}")
+    for job in _full_jobs(samples, batch_size):
+        key, script, prefix, args = job
+        if profile == "full":
+            yield job
+        elif prefix == "quantus_occlusion":
+            option = "--skip-max-sensitivity" if profile == "fast" else "--only-max-sensitivity"
+            yield f"{key}_{profile}", script, f"{prefix}_{profile}", [*args, option]
+        elif profile == "fast":
+            yield job
+
+
+def output_name(samples, batch_size, profile):
+    name = "full" if profile == "full" else "split"
+    suffix = f"_bs{batch_size}" if batch_size != 20 else ""
+    return f"{name}_{samples}{suffix}"
 
 
 def run_job(out, common, key, script, prefix, args):
@@ -109,12 +130,15 @@ def main():
     parser.add_argument("--samples", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=20)
     parser.add_argument("--out", type=Path)
+    parser.add_argument(
+        "--profile", choices=["full", "fast", "slow"], default="full",
+        help="fast excludes Occlusion MaxSensitivity, slow runs only that metric. "
+        "Both use split_N. The original full run uses full_N.",
+    )
     args = parser.parse_args()
     if args.samples < 1 or args.batch_size < 1 or args.samples % args.batch_size:
         parser.error("Use positive values and a sample count divisible by batch size.")
-    name = f"full_{args.samples}"
-    if args.batch_size != 20:
-        name += f"_bs{args.batch_size}"
+    name = output_name(args.samples, args.batch_size, args.profile)
     out = (args.out or ROOT / "results" / "rebuttal" / name).resolve()
     (out / "attempts").mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
@@ -131,7 +155,7 @@ def main():
         "314",
     ]
     failed = []
-    for job in jobs(args.samples, args.batch_size):
+    for job in jobs(args.samples, args.batch_size, args.profile):
         try:
             run_job(out, common, *job)
         except Exception:

@@ -10,6 +10,28 @@ from lib.checkpoint import save_checkpoint
 
 
 class RebuttalTests(unittest.TestCase):
+    def test_profiles(self):
+        full = list(run_rebuttal.jobs(100, 20))
+        fast = list(run_rebuttal.jobs(100, 20, "fast"))
+        slow = list(run_rebuttal.jobs(100, 20, "slow"))
+        self.assertEqual(len(fast), 14)
+        self.assertEqual(len(slow), 3)
+        self.assertEqual(len({job[0] for job in fast + slow}), 17)
+        self.assertEqual([j for j in fast if j in full], [
+            j for j in full if j[2] != "quantus_occlusion"
+        ])
+        for model in run_rebuttal.MODELS:
+            key = f"quantus_occlusion.{model}"
+            original = next(job for job in full if job[0] == key)
+            for profile, queue, flag in [
+                ("fast", fast, "--skip-max-sensitivity"),
+                ("slow", slow, "--only-max-sensitivity"),
+            ]:
+                job = next(j for j in queue if j[0] == f"{key}_{profile}")
+                self.assertEqual(job[2], f"quantus_occlusion_{profile}")
+                self.assertEqual(job[3], [*original[3], flag])
+                self.assertEqual(run_rebuttal.output_name(100, 20, profile), "split_100")
+
     def test_interrupted_write(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "scores.pkl"

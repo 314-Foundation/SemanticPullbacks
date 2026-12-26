@@ -48,6 +48,10 @@ def main(args):
 
     explainers = default_explainers(args.explainers or explainers_filter, seed=args.seed)
     metrics = default_metrics(metrics_filter)
+    if getattr(args, "skip_max_sensitivity", False):
+        metrics.pop("max_sensitivity")
+    elif getattr(args, "only_max_sensitivity", False):
+        metrics = {"max_sensitivity": metrics["max_sensitivity"]}
 
     evaluator = QuantusEvaluator(
         model,
@@ -88,7 +92,10 @@ if __name__ == "__main__":
     )
     parser.add_argument("--batch_size", type=int, required=False, default=10)
     parser.add_argument("--n_batches", type=int, required=False, default=2)
-    parser.add_argument(
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--skip-max-sensitivity", action="store_true")
+    selection.add_argument("--only-max-sensitivity", action="store_true")
+    selection.add_argument(
         "--test_mode",
         action="store_true",
         help="If set, runs in test mode with fewer explainers and metrics for quick testing.",
