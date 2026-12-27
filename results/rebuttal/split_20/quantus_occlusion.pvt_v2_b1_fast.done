@@ -1,0 +1,1 @@
+evaluate_quantus.py --dataset imagenet --batch_size 20 --seed 314 --model_name pvt_v2_b1 --model_source timm --explainers Occlusion --n_batches 1 --skip-max-sensitivity

@@ -1,0 +1,1 @@
+evaluate_focus.py --dataset imagenet --batch_size 20 --seed 314 --model_name pvt_v2_b1 --model_source timm --explainers Occlusion --n_mosaics 20

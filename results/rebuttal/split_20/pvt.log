@@ -1,0 +1,74 @@
+
+$ /usr/local/bin/python -u evaluate_pvt_components.py --output_file /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j/pvt_components --dataset imagenet --batch_size 20 --seed 314 --n_batches 1
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Max logit change after installing PVT modules: 0.00033664703369140625
+Evaluating Gradient
+Evaluating batch 1/1
+Precomputing attributions for explainer Gradient
+Explainer Gradient took 0.405 seconds.
+Evaluating metric infidelity with explainer Gradient
+  0%|          | 0/1.0 [00:00<?, ?it/s]20it [00:02,  7.91it/s]                20it [00:02,  7.90it/s]
+Evaluating metric faithfulness_correlation with explainer Gradient
+Evaluating metric monotonicity_correlation with explainer Gradient
+Evaluating metric max_sensitivity with explainer Gradient
+Evaluating metric random_logit with explainer Gradient
+Evaluating Focus batch 1/1
+Saved Gradient to /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j/pvt_components.pkl
+Evaluating PB-GELU
+Evaluating batch 1/1
+Precomputing attributions for explainer PB-GELU
+Explainer PB-GELU took 0.135 seconds.
+Evaluating metric infidelity with explainer PB-GELU
+  0%|          | 0/1.0 [00:00<?, ?it/s]20it [00:03,  5.40it/s]                20it [00:03,  5.40it/s]
+Evaluating metric faithfulness_correlation with explainer PB-GELU
+Evaluating metric monotonicity_correlation with explainer PB-GELU
+Evaluating metric max_sensitivity with explainer PB-GELU
+Evaluating metric random_logit with explainer PB-GELU
+Evaluating Focus batch 1/1
+Saved PB-GELU to /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j/pvt_components.pkl
+Evaluating PB-LayerNorm
+Evaluating batch 1/1
+Precomputing attributions for explainer PB-LayerNorm
+Explainer PB-LayerNorm took 0.041 seconds.
+Evaluating metric infidelity with explainer PB-LayerNorm
+  0%|          | 0/1.0 [00:00<?, ?it/s]20it [00:02,  7.85it/s]                20it [00:02,  7.85it/s]
+Evaluating metric faithfulness_correlation with explainer PB-LayerNorm
+Evaluating metric monotonicity_correlation with explainer PB-LayerNorm
+Evaluating metric max_sensitivity with explainer PB-LayerNorm
+Evaluating metric random_logit with explainer PB-LayerNorm
+Evaluating Focus batch 1/1
+Saved PB-LayerNorm to /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j/pvt_components.pkl
+Evaluating PB-Attention
+Evaluating batch 1/1
+Precomputing attributions for explainer PB-Attention
+Explainer PB-Attention took 0.058 seconds.
+Evaluating metric infidelity with explainer PB-Attention
+  0%|          | 0/1.0 [00:00<?, ?it/s]20it [00:02,  7.77it/s]                20it [00:02,  7.76it/s]
+Evaluating metric faithfulness_correlation with explainer PB-Attention
+Evaluating metric monotonicity_correlation with explainer PB-Attention
+Evaluating metric max_sensitivity with explainer PB-Attention
+Evaluating metric random_logit with explainer PB-Attention
+Evaluating Focus batch 1/1
+Saved PB-Attention to /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j/pvt_components.pkl
+Evaluating PB-All
+Evaluating batch 1/1
+Precomputing attributions for explainer PB-All
+Explainer PB-All took 0.047 seconds.
+Evaluating metric infidelity with explainer PB-All
+  0%|          | 0/1.0 [00:00<?, ?it/s]20it [00:03,  5.30it/s]                20it [00:03,  5.29it/s]
+Evaluating metric faithfulness_correlation with explainer PB-All
+Evaluating metric monotonicity_correlation with explainer PB-All
+Evaluating metric max_sensitivity with explainer PB-All
+Evaluating metric random_logit with explainer PB-All
+Evaluating Focus batch 1/1
+Saved PB-All to /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j/pvt_components.pkl
+Loaded base results: /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j/pvt_components.pkl
+Metric source [infidelity]: /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j/pvt_components.pkl
+Metric source [faithfulness_correlation]: /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j/pvt_components.pkl
+Metric source [monotonicity_correlation]: /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j/pvt_components.pkl
+Metric source [max_sensitivity]: /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j/pvt_components.pkl
+Metric source [random_logit]: /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j/pvt_components.pkl
+Metric source [focus]: /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j/pvt_components.pkl
+Saved paired explainer CSV: /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j/pvt_components_paired_explainers.csv
+Delta format: Pullback - Gradient, mean [95% percentile bootstrap CI] using 10,000 resamples (seed=314).
+Paired counts: [np.int64(20)]

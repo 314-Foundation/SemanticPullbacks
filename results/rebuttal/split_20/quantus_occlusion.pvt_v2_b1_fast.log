@@ -1,0 +1,12 @@
+
+$ /usr/local/bin/python -u evaluate_quantus.py --output_file /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/quantus_occlusion.pvt_v2_b1_fast-nsxpnnce/quantus_occlusion_fast --dataset imagenet --batch_size 20 --seed 314 --model_name pvt_v2_b1 --model_source timm --explainers Occlusion --n_batches 1 --skip-max-sensitivity
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Evaluating batch 1/1
+Precomputing attributions for explainer Occlusion
+Explainer Occlusion took 3.772 seconds.
+Evaluating metric infidelity with explainer Occlusion
+  0%|          | 0/1.0 [00:00<?, ?it/s]20it [00:02,  7.21it/s]                20it [00:02,  7.20it/s]
+Evaluating metric faithfulness_correlation with explainer Occlusion
+Evaluating metric monotonicity_correlation with explainer Occlusion
+Evaluating metric random_logit with explainer Occlusion
+Results saved to /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/quantus_occlusion.pvt_v2_b1_fast-nsxpnnce/quantus_occlusion_fast_model_name=pvt_v2_b1

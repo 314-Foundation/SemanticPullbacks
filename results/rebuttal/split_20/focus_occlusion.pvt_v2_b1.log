@@ -1,0 +1,10 @@
+
+$ /usr/local/bin/python -u evaluate_focus.py --output_file /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/focus_occlusion.pvt_v2_b1-mwogl5ro/focus_occlusion --dataset imagenet --batch_size 20 --seed 314 --model_name pvt_v2_b1 --model_source timm --explainers Occlusion --n_mosaics 20
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Evaluating Focus batch 1/1
+Computing Occlusion attributions
+             mean       std  count
+explainer                         
+Occlusion  0.5186  0.219852     20
+Detailed results saved to /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/focus_occlusion.pvt_v2_b1-mwogl5ro/focus_occlusion_model_name=pvt_v2_b1.pkl
+Summary saved to /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/focus_occlusion.pvt_v2_b1-mwogl5ro/focus_occlusion_model_name=pvt_v2_b1_summary.csv
