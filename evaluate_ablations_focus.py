@@ -34,7 +34,7 @@ class Ablation:
 TAU_ABLATIONS = (
     ("tau_relu", (nn.ReLU,), (0.6, 0.3, 1.0, 0.4, 0.5)),
     ("tau_maxpool", (nn.MaxPool2d,), (0.3, 0.01, 0.5)),
-    ("tau_gelu", (nn.GELU,), (1.0, 0.5, 2.0)),
+    ("tau_gelu", (nn.GELU,), (0.5, 1.0, 2.0)),
     (
         "tau_attention",
         (nn.MultiheadAttention, PVTAttention),

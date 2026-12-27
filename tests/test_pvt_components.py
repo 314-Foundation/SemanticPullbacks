@@ -27,6 +27,30 @@ class PVTComponentTests(unittest.TestCase):
             )
         ).eval()
 
+    def test_gelu_defaults_and_temperature_sweeps(self):
+        import evaluate_ablations
+        import evaluate_ablations_focus
+        from lib.defaults import get_default_kwargs
+
+        temperatures = get_default_kwargs()[0]
+        self.assertEqual(temperatures[torch.nn.GELU], 0.5)
+        for script in (evaluate_ablations, evaluate_ablations_focus):
+            variants = script.build_ablations(self.model, temperatures)
+            gelu = [v for v in variants if v.parameter == "tau_gelu"]
+            self.assertEqual([v.value for v in gelu], [1.0, 2.0])
+            self.assertTrue(all(v.default_value == 0.5 for v in gelu))
+        pvt.prepare_model(self.model)
+        for module in self.model.modules():
+            if isinstance(module, SurrogateGELU):
+                self.assertEqual(module.temperature, 0.5)
+            if isinstance(module, SurrogatePVTAttention):
+                self.assertEqual(module.temperature, 1.0)
+        model = torch.nn.Sequential(torch.nn.GELU())
+        pvt.soften_module_inplace_(model)
+        self.assertEqual(model[0].temperature, 0.5)
+        pvt.soften_module_inplace_(model, temperatures={torch.nn.GELU: 1.0})
+        self.assertEqual(model[0].temperature, 1.0)
+
     def test_isolated_backward(self):
         x = torch.randn(2, 3, 64, 64)
         y = torch.tensor([0, 1])

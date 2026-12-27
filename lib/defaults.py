@@ -7,7 +7,7 @@ def get_default_kwargs():
     temperatures = {
         nn.ReLU: 0.6,
         nn.SiLU: 1.6,
-        nn.GELU: 1.0,
+        nn.GELU: 0.5,
         nn.MaxPool2d: 0.3,
         nn.LayerNorm: None,
         LayerNorm2d: None,

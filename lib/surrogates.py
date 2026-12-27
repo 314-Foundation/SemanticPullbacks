@@ -288,7 +288,7 @@ class SurrogatePVTAttention(SurrogateModule, PVTAttention):
 SURROGATE_CLASS_MAP = {
     nn.ReLU: (SurrogateReLU, 0.6),
     nn.SiLU: (SurrogateSiLU, 1.6),
-    nn.GELU: (SurrogateGELU, 1.0),
+    nn.GELU: (SurrogateGELU, 0.5),
     nn.MaxPool2d: (SurrogateMaxPool2d, 0.3),
     LayerNorm2d: (SurrogateLayerNorm2d, None),
     nn.LayerNorm: (SurrogateLayerNorm, None),

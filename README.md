@@ -132,7 +132,7 @@ python evaluate_pvt_components.py --output_file results/ablations/pvt_components
 `Gradient` uses standard backward everywhere. `PB-GELU`, `PB-LayerNorm`
 and `PB-Attention` each switch on one family of pullback rules across all
 stages. `PB-All` activates all three. LayerNorm includes the norms inside
-attention modules. GELU and attention use temperature 1 throughout.
+attention modules. The default temperatures are 0.5 for GELU and 1.0 for attention.
 The script checks first-batch logits against the original model and the
 standard-backward control, and resets random seeds before each run.
 

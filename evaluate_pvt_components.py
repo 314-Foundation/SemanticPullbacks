@@ -22,7 +22,7 @@ from lib.surrogates import (
 )
 
 
-TEMPERATURES = {nn.GELU: 1.0, nn.LayerNorm: None, PVTAttention: 1.0}
+TEMPERATURES = {nn.GELU: 0.5, nn.LayerNorm: None, PVTAttention: 1.0}
 CONFIGS = {
     "Gradient": (),
     "PB-GELU": (nn.GELU,),
