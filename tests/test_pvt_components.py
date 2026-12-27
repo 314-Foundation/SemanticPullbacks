@@ -39,6 +39,9 @@ class PVTComponentTests(unittest.TestCase):
             "PB-GELU": {SurrogateGELU},
             "PB-LayerNorm": {SurrogateLayerNorm},
             "PB-Attention": {SurrogatePVTAttention},
+            "PB-GELU+LayerNorm": {SurrogateGELU, SurrogateLayerNorm},
+            "PB-GELU+Attention": {SurrogateGELU, SurrogatePVTAttention},
+            "PB-LayerNorm+Attention": {SurrogateLayerNorm, SurrogatePVTAttention},
             "Gradient": set(),
         }
         for name, enabled in expected.items():
@@ -58,6 +61,32 @@ class PVTComponentTests(unittest.TestCase):
                 else:
                     np.testing.assert_allclose(attr, gradient, atol=1e-6, rtol=1e-4)
 
+    def test_ascent_rules_and_full_pullback(self):
+        pvt.prepare_model(self.model)
+        x = torch.randn(2, 3, 64, 64)
+        y = torch.tensor([0, 1])
+        adapters = default_explainers(["GradientAscent", "PullbackAscent"])
+        ga, options = adapters["GradientAscent"]
+        pa, pa_options = adapters["PullbackAscent"]
+        reference = pa(self.model, x, y, device="cpu", **pa_options)
+        self.assertEqual(len(set(pvt.ASCENT_CONFIGS.values())), 8)
+        for name, enabled in pvt.ASCENT_CONFIGS.items():
+            pvt.select_components(self.model, name)
+            calls = []
+
+            def check_flags(model, inputs):
+                calls.append(1)
+                for module in model.modules():
+                    if isinstance(module, pvt.SurrogateModule):
+                        self.assertEqual(module.standard_backward,
+                                         pvt.extract_base_class(module) not in enabled)
+
+            with self.model.register_forward_pre_hook(check_flags):
+                attr = ga(self.model, x, y, device="cpu", **options)
+            self.assertEqual(len(calls), options["steps"])
+            if name == "PA-All":
+                np.testing.assert_allclose(attr, reference, atol=1e-5, rtol=1e-5)
+
     def test_paired_evaluation(self):
         dataset = TensorDataset(torch.randn(2, 3, 224, 224), torch.arange(2))
         dataset.targets = dataset.tensors[1]
@@ -72,6 +101,8 @@ class PVTComponentTests(unittest.TestCase):
                 seed=314,
                 dataset="imagenet",
                 test_mode=True,
+                ascent=False,
+                add_pairs=None,
                 output_file=str(Path(tmp) / "scores"),
             )
             pvt.main(args)
@@ -83,4 +114,29 @@ class PVTComponentTests(unittest.TestCase):
             )
             paired = pd.read_csv(Path(tmp) / "scores_paired_explainers.csv")
             self.assertEqual(len(paired), 12)
+            self.assertTrue((paired.paired_count == 2).all())
+
+            args.add_pairs = Path(tmp) / "scores.pkl"
+            with self.assertRaisesRegex(ValueError, "separate output"):
+                pvt.main(args)
+            args.output_file = str(Path(tmp) / "extended")
+            with patch.object(pvt, "select_components", wraps=pvt.select_components) as select:
+                pvt.main(args)
+            self.assertEqual([call.args[1] for call in select.call_args_list], list(pvt.PAIR_CONFIGS))
+            extended = pd.read_pickle(Path(tmp) / "extended.pkl")
+            self.assertEqual(list(extended.index), list(pvt.ALL_CONFIGS))
+            pd.testing.assert_frame_equal(extended.loc[scores.index], scores)
+            paired = pd.read_csv(Path(tmp) / "extended_paired_explainers.csv")
+            self.assertEqual(len(paired), 21)
+            self.assertTrue((paired.paired_count == 2).all())
+
+            args.add_pairs = None
+            args.ascent = True
+            args.output_file = str(Path(tmp) / "ascent")
+            pvt.main(args)
+            ascent = pd.read_pickle(Path(tmp) / "ascent.pkl")
+            self.assertEqual(list(ascent.index), list(pvt.ASCENT_CONFIGS))
+            paired = pd.read_csv(Path(tmp) / "ascent_paired_explainers.csv")
+            self.assertEqual(len(paired), 21)
+            self.assertEqual(set(paired.gradient_explainer), {"GradientAscent"})
             self.assertTrue((paired.paired_count == 2).all())
