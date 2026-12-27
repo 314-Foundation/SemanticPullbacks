@@ -1,0 +1,1 @@
+evaluate_quantus.py --dataset imagenet --batch_size 20 --seed 314 --model_name resnet50 --model_source torchvision --explainers Occlusion --n_batches 50 --skip-max-sensitivity
