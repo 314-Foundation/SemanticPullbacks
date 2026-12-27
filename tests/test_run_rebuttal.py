@@ -14,6 +14,11 @@ class RebuttalTests(unittest.TestCase):
         full = list(run_rebuttal.jobs(100, 20))
         fast = list(run_rebuttal.jobs(100, 20, "fast"))
         slow = list(run_rebuttal.jobs(100, 20, "slow"))
+        for key, _, prefix, _ in full + fast + slow:
+            dataset = run_rebuttal.common_args(key, 20, 314)[1]
+            self.assertEqual(dataset, "imagenette" if key == "cf_eps" else "imagenet")
+            if key == "cf_eps":
+                self.assertIn("imagenette", prefix)
         self.assertEqual(len(fast), 14)
         self.assertEqual(len(slow), 3)
         self.assertEqual(len({job[0] for job in fast + slow}), 17)

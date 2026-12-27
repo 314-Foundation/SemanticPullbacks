@@ -1,4 +1,4 @@
-"""Run ImageNet rebuttal jobs. Retry failed jobs with the same command."""
+"""Run ImageNet rebuttal jobs and Imagenette counterfactuals. Retry failed jobs with the same command."""
 
 import argparse
 import logging
@@ -10,6 +10,8 @@ from pathlib import Path
 from tempfile import mkdtemp
 
 ROOT = Path(__file__).resolve().parent
+CF_EPS = (10, 20, 40, 80, 120, 160)
+CF_PREFIX = "counterfactuals_eps_imagenette_" + "_".join(map(str, CF_EPS))
 MODELS = ("resnet50", "vgg11_bn", "pvt_v2_b1")
 
 
@@ -17,15 +19,14 @@ def _full_jobs(samples, batch_size):
     batches = ["--n_batches", str(samples // batch_size)]
     yield "pvt", "evaluate_pvt_components.py", "pvt_components", batches
     yield (
-        "cf_flip",
+        "cf_eps",
         "evaluate_counterfactuals.py",
-        "counterfactuals_flip",
+        CF_PREFIX,
         [
             *batches,
-            "--max_steps",
-            "100",
-            "--alpha",
-            "2",
+            "--steps", "10",
+            "--alpha", "20",
+            "--eps", *map(str, CF_EPS),
             "--models",
             *MODELS,
         ],
@@ -76,12 +77,19 @@ def output_name(samples, batch_size, profile):
     return f"{name}_{samples}{suffix}"
 
 
+def common_args(key, batch_size, seed, dataset="imagenet"):
+    if key == "cf_eps":
+        dataset = "imagenette"
+    return ["--dataset", dataset, "--batch_size", str(batch_size), "--seed", str(seed)]
+
+
 def run_job(out, common, key, script, prefix, args):
     stem = prefix
     if "--model_name" in args:
         stem += "_model_name=" + args[args.index("--model_name") + 1]
     result = out / f"{stem}.pkl"
-    done = out / f"{key}.done"
+    run_id = prefix if key == "cf_eps" else key
+    done = out / f"{run_id}.done"
     signature = shlex.join([script, *common, *args])
     if done.exists() and done.read_text().strip() != signature:
         raise ValueError("Incompatible run settings. Use a fresh --out directory.")
@@ -142,18 +150,10 @@ def main():
         format="%(asctime)s %(message)s",
         handlers=[logging.FileHandler(out / "run.log"), logging.StreamHandler()],
     )
-    common = [
-        "--dataset",
-        "imagenet",
-        "--batch_size",
-        str(args.batch_size),
-        "--seed",
-        "314",
-    ]
     failed = []
     for job in jobs(args.samples, args.batch_size, args.profile):
         try:
-            run_job(out, common, *job)
+            run_job(out, common_args(job[0], args.batch_size, 314), *job)
         except Exception:
             failed.append(job[0])
             logging.exception("FAILED %s | see %s/%s.log", job[0], out, job[0])

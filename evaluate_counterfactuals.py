@@ -1,4 +1,4 @@
-"""Paired targeted counterfactual evaluation on ImageNet classifiers."""
+"""Paired targeted Imagenette counterfactuals at fixed L2 radii."""
 
 import argparse
 from itertools import islice
@@ -10,11 +10,12 @@ import torch
 
 from evaluate_ablations import seed_everything
 from lib.checkpoint import save_checkpoint
+from lib.attributions import GradientAscentDiff, PullbackAscentDiff
+from lib.dataset import get_imagenette
 from lib.defaults import get_default_kwargs
-from lib.pga import PGA
 from lib.results import _bootstrap_mean_ci
-from lib.setup import setup_dataloader, setup_device, setup_model
-from lib.surrogates import set_module_standard_backward_, soften_module_inplace_
+from lib.setup import setup_device, setup_model
+from lib.surrogates import soften_module_inplace_
 
 
 DEFAULT_MODELS = ["resnet50", "vgg11_bn", "pvt_v2_b1"]
@@ -30,77 +31,54 @@ METHODS = ("GradientAscent", "PullbackAscent")
 
 
 def sample_targets(labels, clean_logits, generator):
-    """Use one target per image across all sources, methods and steps."""
-    weights = torch.ones(next(iter(clean_logits.values())).shape, device="cpu")
-    weights.scatter_(1, labels.cpu()[:, None], 0)
+    """Sample a shared target in 0..9 excluding truth and all clean predictions."""
+    excluded = [labels.cpu()]
     for logits in clean_logits.values():
-        weights.scatter_(1, logits.argmax(1, keepdim=True).cpu(), 0)
-    return (
-        torch.multinomial(weights, 1, generator=generator).flatten().to(labels.device)
-    )
+        if logits.shape != (len(labels), 10):
+            raise ValueError("Expected the ten-class Imagenette head")
+        excluded.append(logits.argmax(1).cpu())
+    targets = []
+    for row in torch.stack(excluded, dim=1).tolist():
+        choices = sorted(set(range(10)).difference(row))
+        if not choices:
+            raise ValueError("No eligible target left")
+        targets.append(choices[torch.randint(len(choices), (), generator=generator).item()])
+    return torch.tensor(targets, device=labels.device)
 
 
 def l2(delta):
     return delta.flatten(1).norm(dim=1)
 
 
-def interpolate_radius(start, end, clean, radius):
-    """Intersect the clipped step segment with the desired L2 sphere."""
-    # start is inside, end is on or outside. Solve in float32 even on MPS.
-    d = (end - start).flatten(1)
-    v = (start - clean).flatten(1)
-    a = d.square().sum(1)
-    b = (v * d).sum(1)
-    c = v.square().sum(1) - radius.square()
-    t = ((b.square() - a * c).clamp_min(0).sqrt() - b) / a.clamp_min(1e-20)
-    return torch.lerp(start, end, t.clamp(0, 1).view(-1, 1, 1, 1))
+@torch.no_grad()
+def at_radius(images, direction, eps):
+    """Solve ||clip(x + scale * d) - x|| = eps separately for each image."""
+    norm = l2(direction)
+    if not torch.isfinite(norm).all() or (norm == 0).any():
+        raise ValueError("Cannot rescale a zero or non-finite ascent direction")
+    unit = direction / norm[:, None, None, None]
 
+    def candidate(scale):
+        return (images + scale[:, None, None, None] * unit).clamp(-1, 1)
 
-def ascend(
-    model, method, clean, targets, alpha, max_steps, *, resume=None, radius=None
-):
-    """Stop each sample at first targeted top-1 hit or, on continuation, first L2 crossing."""
-    if resume is None:
-        current = clean.clone()
-        steps = torch.zeros_like(targets)
-        reached = torch.zeros_like(targets, dtype=torch.bool)
+    goal = torch.full_like(norm, eps)
+    lo = torch.zeros_like(norm)
+    hi = goal.clone()
+    for _ in range(24):
+        below = l2(candidate(hi) - images) < goal
+        if not below.any():
+            break
+        hi = torch.where(below, 2 * hi, hi)
     else:
-        hit, counts, _ = resume
-        current, steps = hit.clone(), counts.clone()
-        reached = l2(current - clean) >= radius - 1e-6
-    _, options, _, _ = get_default_kwargs()
-    options.update(steps=1, alpha=alpha, eps=None, pnorm=2, clip_margin=0.0)
-    attack = PGA(model, **options)
-    attack.set_mode_targeted_by_label(quiet=True)
-    try:
-        set_module_standard_backward_(model, standard_backward=method == METHODS[0])
-        while True:
-            active = torch.where(~reached & (steps < max_steps))[0]
-            if active.numel() == 0:
-                break
-            before = current[active]
-            after = attack(before, targets[active]).detach()
-            if not torch.isfinite(after).all():
-                raise FloatingPointError(f"Non-finite {method} iterate")
-            steps[active] += 1
-            if radius is None:
-                with torch.no_grad():
-                    done = model(after).argmax(1).eq(targets[active])
-            else:
-                done = l2(after - clean[active]) >= radius[active]
-                idx = active[done]
-                if idx.numel():
-                    after[done] = interpolate_radius(
-                        before[done], after[done], clean[idx], radius[idx]
-                    )
-                    torch.testing.assert_close(
-                        l2(after[done] - clean[idx]), radius[idx], rtol=1e-5, atol=1e-4
-                    )
-            current[active] = after
-            reached[active] = done
-    finally:
-        set_module_standard_backward_(model, standard_backward=True)
-    return current, steps, reached
+        raise ValueError(f"Unreachable L2 radius {eps} after clipping")
+    for _ in range(24):
+        mid = (lo + hi) / 2
+        below = l2(candidate(mid) - images) < goal
+        lo = torch.where(below, mid, lo)
+        hi = torch.where(below, hi, mid)
+    result = candidate(hi)
+    torch.testing.assert_close(l2(result - images), goal, rtol=1e-5, atol=1e-4)
+    return result
 
 
 @torch.no_grad()
@@ -124,157 +102,96 @@ def score(models, source, images, cf, targets, clean):
     return {key: value.cpu().numpy() for key, value in scores.items()}
 
 
-def evaluate_batch(models, images, labels, max_steps, alpha, generator, offset):
+def evaluate_batch(models, images, labels, steps, alpha, eps, generator, offset):
     with torch.no_grad():
         clean = {name: model(images) for name, model in models.items()}
     targets = sample_targets(labels, clean, generator)
+    _, options, _, _ = get_default_kwargs()
+    # Same unconstrained K-step ascent as the visual comparison notebook.
+    options.update(steps=steps, eps=None, clip_margin=None)
     frames = []
     for source, model in models.items():
-        first = {
-            m: ascend(model, m, images, targets, alpha, max_steps) for m in METHODS
-        }
-        ga, pa = first.values()
-        paired = ga[2] & pa[2]
-        budget = torch.maximum(l2(ga[0] - images), l2(pa[0] - images))
-        # Unpaired samples require no continuation and have no matched scores.
-        radius = torch.where(paired, budget, 0.0)
-        matched = {
-            m: ascend(
-                model,
-                m,
-                images,
-                targets,
-                alpha,
-                max_steps,
-                resume=first[m],
-                radius=radius,
-            )
-            for m in METHODS
-        }
-        valid = paired & matched[METHODS[0]][2] & matched[METHODS[1]][2]
-        for method in METHODS:
-            cf, steps, hit = first[method]
-            frame = pd.DataFrame(
-                {
-                    "source": source,
-                    "method": method,
-                    "alpha": alpha,
-                    "max_steps": max_steps,
+        for method, explainer in zip(METHODS, (GradientAscentDiff, PullbackAscentDiff)):
+            # Reuse the ascent direction for all radii sharing a step size.
+            previous_alpha = None
+            for radius in sorted(eps):
+                step_size = min(alpha, radius)
+                if step_size != previous_alpha:
+                    options["alpha"] = step_size
+                    attack = explainer(model, **options)
+                    direction = attack.attribute(images, targets).detach()
+                    previous_alpha = step_size
+                cf = at_radius(images, direction, radius)
+                metrics = score(models, source, images, cf, targets, clean)
+                frames.append(pd.DataFrame({
+                    "source": source, "method": method, "steps": steps,
+                    "alpha": step_size, "eps": radius,
                     "sample": np.arange(offset, offset + len(images)),
-                    "label": labels.cpu().numpy(),
-                    "target": targets.cpu().numpy(),
+                    "label": labels.cpu().numpy(), "target": targets.cpu().numpy(),
                     "prediction": clean[source].argmax(1).cpu().numpy(),
-                    "steps": steps.cpu().numpy(),
-                    "success": hit.cpu().numpy(),
-                    "paired": paired.cpu().numpy(),
-                    "matched": valid.cpu().numpy(),
-                    "budget": budget.masked_fill(~paired, float("nan")).cpu().numpy(),
-                }
-            )
-            # Keep the same schema even if an entire batch times out.
-            for prefix, candidate, mask in (
-                ("", cf, hit),
-                ("matched_", matched[method][0], valid),
-            ):
-                columns = ["l2", "logit_gain"]
-                if prefix:
-                    columns.append("success")
-                if len(models) > 1:
-                    columns.extend(
-                        f"{metric}_{name}"
-                        for name in [*models, "mean"]
-                        if name != source
-                        for metric in ("transfer", "gain")
-                    )
-                for column in columns:
-                    frame[prefix + column] = np.nan
-                idx = torch.where(mask)[0]
-                if not idx.numel():
-                    continue
-                metrics = score(
-                    models,
-                    source,
-                    images[idx],
-                    candidate[idx],
-                    targets[idx],
-                    {name: x[idx] for name, x in clean.items()},
-                )
-                if not prefix:
-                    # The stop condition already determined success at first flip.
-                    metrics.pop("success")
-                for key, values in metrics.items():
-                    frame.loc[idx.cpu().numpy(), prefix + key] = values
-            frames.append(frame)
+                    **metrics,
+                }))
     return pd.concat(frames, ignore_index=True)
 
 
 def summarize(df, seed):
-    """Use all images for success, double hits for flip comparisons and matched pairs for transfer."""
+    """Paired differences on all samples, including unsuccessful source predictions."""
     rng = np.random.default_rng(seed)
     rows = []
-    for (source, alpha, limit), group in df.groupby(["source", "alpha", "max_steps"]):
+    keys = ["source", "alpha", "steps", "eps"]
+    for values, group in df.groupby(keys):
+        source = values[0]
+        metrics = ["success", "l2", "logit_gain"]
         others = [name for name in df.source.unique() if name != source]
-        metrics = ["l2", "logit_gain"]
         if others:
-            metrics += [
-                f"{kind}_{name}"
-                for kind in ("transfer", "gain")
-                for name in [*others, "mean"]
-            ]
-        for stage, subset, names in [
-            ("all", group, ["success"]),
-            ("flip", group[group.paired], ["steps", *metrics]),
-            ("matched", group[group.matched], ["success", *metrics]),
-        ]:
-            for metric in names:
-                col = "matched_" + metric if stage == "matched" else metric
-                if subset.empty:
-                    ga = pa = np.array([])
-                else:
-                    pair = subset.pivot(index="sample", columns="method", values=col)
-                    ga, pa = (pair[m].to_numpy(dtype=float) for m in METHODS)
-                    if not np.isfinite(ga - pa).all():
-                        raise ValueError(f"Incomplete {source} {stage} {metric} pairs")
-                delta = pa - ga
-                low, high = _bootstrap_mean_ci(delta, rng)
-                rows.append(
-                    dict(
-                        source=source,
-                        alpha=alpha,
-                        max_steps=limit,
-                        stage=stage,
-                        metric=metric,
-                        n=len(delta),
-                        ga_mean=ga.mean() if len(ga) else np.nan,
-                        pa_mean=pa.mean() if len(pa) else np.nan,
-                        pa_minus_ga=delta.mean() if len(delta) else np.nan,
-                        ci95_low=low,
-                        ci95_high=high,
-                    )
-                )
+            metrics += [f"{kind}_{name}" for kind in ("transfer", "gain")
+                        for name in [*others, "mean"]]
+        for metric in metrics:
+            pair = group.pivot(index="sample", columns="method", values=metric)
+            ga, pa = (pair[m].to_numpy(dtype=float) for m in METHODS)
+            delta = pa - ga
+            if not np.isfinite(delta).all():
+                raise ValueError(f"Incomplete {values} {metric} pairs")
+            low, high = _bootstrap_mean_ci(delta, rng)
+            rows.append(dict(
+                **dict(zip(keys, values)), metric=metric, n=len(delta),
+                ga_mean=ga.mean(), pa_mean=pa.mean(), pa_minus_ga=delta.mean(),
+                ci95_low=low, ci95_high=high,
+            ))
     return pd.DataFrame(rows)
 
 
 def main(args):
     if (
-        min(args.batch_size, args.n_batches, args.max_steps) < 1
+        min(args.batch_size, args.n_batches, args.steps) < 1
         or not np.isfinite(args.alpha)
         or args.alpha <= 0
     ):
         raise ValueError("Batch size, batch count, steps and alpha must be positive.")
+    if len(set(args.eps)) != len(args.eps) or any(
+        not np.isfinite(e) or e <= 0 for e in args.eps
+    ):
+        raise ValueError("Provide unique positive finite L2 radii.")
     seed_everything(args.seed)
     device = setup_device()
     print(f"Device: {device}", flush=True)
     generator = torch.Generator().manual_seed(args.seed)
-    loader = setup_dataloader(
-        dataset=args.dataset, batch_size=args.batch_size, seed=args.seed
+    try:
+        dataset = get_imagenette(imagenette_labels=True)
+    except RuntimeError:
+        dataset = get_imagenette(download=True, imagenette_labels=True)
+    loader = torch.utils.data.DataLoader(
+        dataset, batch_size=args.batch_size, shuffle=True,
+        generator=torch.Generator().manual_seed(args.seed),
     )
     if args.n_batches > len(loader):
         raise ValueError("Dataset has fewer batches than requested.")
     models = {}
     temperatures, _, _, _ = get_default_kwargs()
     for name in args.models:
-        model = setup_model(device, model_name=name, model_source=BACKBONES[name])
+        model = setup_model(
+            device, model_name=name, model_source=BACKBONES[name], imagenette_head=True
+        )
         soften_module_inplace_(model, temperatures=temperatures, standard_backward=True)
         models[name] = model
 
@@ -287,15 +204,16 @@ def main(args):
             models,
             images.to(device),
             labels.to(device),
-            args.max_steps,
+            args.steps,
             args.alpha,
+            args.eps,
             generator,
             offset,
         )
         frames.append(batch)
         offset += len(images)
         results = pd.concat(frames, ignore_index=True)
-        results.attrs.update(seed=args.seed, dataset=args.dataset, models=args.models)
+        results.attrs.update(seed=args.seed, dataset=args.dataset, models=args.models, eps=args.eps, num_classes=10)
         save_checkpoint(results, path)
         print(
             f"Saved batch {i}/{args.n_batches} ({offset} images) to {path}", flush=True
@@ -312,7 +230,7 @@ if __name__ == "__main__":
         "--output_file", required=True, help="Output prefix without extension"
     )
     parser.add_argument(
-        "--dataset", choices=["imagenet", "imagenette"], default="imagenet"
+        "--dataset", choices=["imagenette"], default="imagenette"
     )
     parser.add_argument(
         "--models",
@@ -323,7 +241,8 @@ if __name__ == "__main__":
     )
     parser.add_argument("--batch_size", type=int, default=20)
     parser.add_argument("--n_batches", type=int, default=50)
-    parser.add_argument("--max_steps", "--max-steps", type=int, default=100)
-    parser.add_argument("--alpha", type=float, default=2)
+    parser.add_argument("--steps", type=int, default=10)
+    parser.add_argument("--eps", nargs="+", type=float, default=[10, 20, 40, 80, 120, 160])
+    parser.add_argument("--alpha", type=float, default=20, help="Step size cap. Each radius uses min(alpha, eps).")
     parser.add_argument("--seed", type=int, default=314)
     main(parser.parse_args())

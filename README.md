@@ -98,37 +98,27 @@ Run the small synthetic CPU tests with `python -m unittest discover -s tests`.
 
 ### Targeted counterfactuals
 
-Run the paired targeted flip experiment for 100 ImageNet images from the
-repository root. The fast and full profiles also include this job as `cf_flip`.
+Run 100 Imagenette validation images with the ten-class Imagenette head.
+The fast and full profiles include this job as `cf_eps`.
 
 ```bash
-python evaluate_counterfactuals.py --output_file results/counterfactuals/flip_100 --batch_size 20 --n_batches 5 --max_steps 100 --alpha 2 --seed 314
+python evaluate_counterfactuals.py --output_file results/counterfactuals/imagenette_eps_100 --batch_size 20 --n_batches 5 --steps 10 --alpha 20 --eps 10 20 40 80 120 160 --seed 314
 ```
 
-By default, ResNet-50, VGG11-BN and PVT-v2-B1 each act as a source and as
-transfer models. For a small smoke test use `--dataset imagenette --models
-mobilenet_v3_small resnet18 --batch_size 2 --n_batches 1`.
+For each image, draw one target from 0–9 excluding the true label and all
+clean top-1 predictions. Use the same target across sources, methods and radii.
+The source and transfer classifiers all use ImagenetToImagenetteHead.
 
-Each image gets one random target excluding its label and all clean predictions.
-Both methods maximize that target logit with L2-normalized updates, clipping
-each iterate to [-1, 1]. No fixed epsilon is imposed. Each sample stops on the
-first target top-1 hit. This estimates the L2 at a discrete hit along the
-trajectory, not the minimum distance to a decision boundary.
+GA and PA each take ten unconstrained L2-normalized steps of length
+`min(alpha, eps)`, giving 10 at epsilon 10 and 20 for the other radii. Scale the resulting direction separately per
+image and radius, solving for the requested L2 norm after clipping to [-1, 1].
+Large radii can amplify the original perturbation. An unreachable radius
+raises an error. Success, transfer to each other model and target logit gains
+are evaluated on every example, including failures on the source.
 
-The raw pickle is checkpointed per batch. For failed attempts, steps counts
-iterations used and flip measurements are missing. Summary CSV stages:
-
-- `all`: source target success over every attempt.
-- `flip`: first-hit steps, L2, logit gain and transfer for double successes.
-- `matched`: continue the smaller-norm hit to the larger first-hit L2,
-  interpolating the crossing step. The original step limit includes this
-  continuation. Exclude unmatched pairs here only. Recheck source success.
-
-Transfer requires top-1 prediction of the same target on a different model.
-`gain_<model>` is the change in that model's target logit relative to clean.
-The CSV reports paired counts, means and PA minus GA with 95% bootstrap
-intervals. Each image contributes once per source and stage. Transfer alone
-does not establish perceptual or semantic validity.
+The runner checkpoints per batch and saves `counterfactuals_eps_imagenette_10_20_40_80_120_160.pkl`
+and a summary CSV with paired PA minus GA means and 95% bootstrap intervals.
+Use a fresh output directory when changing radii or ascent settings.
 
 ### PVT-v2-B1 component ablation
 
@@ -237,7 +227,7 @@ The default `RUN = []` reads results without loading models or rewriting files.
 
 1. Choose `PROFILE = "smoke"` (two Imagenette images) or `"full"` (1000
    ImageNet images). The job list shows filenames under `results/rebuttal/<profile>/`.
-2. Set `RUN = ["cf"]` for counterfactuals, `["pvt"]` for the component ablation,
+2. Set `RUN = ["cf_eps"]` for counterfactuals, `["pvt"]` for the component ablation,
    or pick a baseline job from the list. For example, `focus_cam.resnet18`
    runs Grad-CAM and Guided Backprop in the smoke profile. Occlusion runs
    separately. Each job uses the kernel's Python and writes its own log.

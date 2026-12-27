@@ -50,7 +50,7 @@ def setup_model(device, **kwargs):
     elif model_source == "timm":
         backbone = timm.create_model(model_name, pretrained=True)
 
-    model = wrap_imagenet_model(backbone)
+    model = wrap_imagenet_model(backbone, imagenette_head=kwargs.get("imagenette_head", False))
     model = model.to(device)
     model.eval()
 
