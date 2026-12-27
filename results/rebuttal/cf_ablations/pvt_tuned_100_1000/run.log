@@ -1,0 +1,53 @@
+/usr/local/lib/python3.12/dist-packages/torchvision/models/_utils.py:207: UserWarning: The parameter 'pretrained' is deprecated since 0.13 and may be removed in the future, please use 'weights' instead.
+  warnings.warn(
+/usr/local/lib/python3.12/dist-packages/torchvision/models/_utils.py:222: UserWarning: Arguments other than a weight enum or `None` for 'weights' are deprecated since 0.13 and may be removed in the future. The current behavior is equivalent to passing `weights=ResNet50_Weights.IMAGENET1K_V1`. You can also use `weights=ResNet50_Weights.DEFAULT` to get the most up-to-date weights.
+  warnings.warn(msg)
+/usr/local/lib/python3.12/dist-packages/torchvision/models/_utils.py:222: UserWarning: Arguments other than a weight enum or `None` for 'weights' are deprecated since 0.13 and may be removed in the future. The current behavior is equivalent to passing `weights=VGG11_BN_Weights.IMAGENET1K_V1`. You can also use `weights=VGG11_BN_Weights.DEFAULT` to get the most up-to-date weights.
+  warnings.warn(msg)
+Reference verified cuda
+Saved pvt_v2_b1_5.pkl
+Saved pvt_v2_b1_6.pkl
+Saved pvt_v2_b1_7.pkl
+Saved pvt_v2_b1_8.pkl
+Saved pvt_v2_b1_9.pkl
+Saved pvt_v2_b1_10.pkl
+Saved pvt_v2_b1_11.pkl
+Saved pvt_v2_b1_12.pkl
+Saved pvt_v2_b1_13.pkl
+Saved pvt_v2_b1_14.pkl
+Saved pvt_v2_b1_15.pkl
+Saved pvt_v2_b1_16.pkl
+Saved pvt_v2_b1_17.pkl
+Saved pvt_v2_b1_18.pkl
+Saved pvt_v2_b1_19.pkl
+Saved pvt_v2_b1_20.pkl
+Saved pvt_v2_b1_21.pkl
+Saved pvt_v2_b1_22.pkl
+Saved pvt_v2_b1_23.pkl
+Saved pvt_v2_b1_24.pkl
+Saved pvt_v2_b1_25.pkl
+Saved pvt_v2_b1_26.pkl
+Saved pvt_v2_b1_27.pkl
+Saved pvt_v2_b1_28.pkl
+Saved pvt_v2_b1_29.pkl
+Saved pvt_v2_b1_30.pkl
+Saved pvt_v2_b1_31.pkl
+Saved pvt_v2_b1_32.pkl
+Saved pvt_v2_b1_33.pkl
+Saved pvt_v2_b1_34.pkl
+Saved pvt_v2_b1_35.pkl
+Saved pvt_v2_b1_36.pkl
+Saved pvt_v2_b1_37.pkl
+Saved pvt_v2_b1_38.pkl
+Saved pvt_v2_b1_39.pkl
+Saved pvt_v2_b1_40.pkl
+Saved pvt_v2_b1_41.pkl
+Saved pvt_v2_b1_42.pkl
+Saved pvt_v2_b1_43.pkl
+Saved pvt_v2_b1_44.pkl
+Saved pvt_v2_b1_45.pkl
+Saved pvt_v2_b1_46.pkl
+Saved pvt_v2_b1_47.pkl
+Saved pvt_v2_b1_48.pkl
+Saved pvt_v2_b1_49.pkl
+DONE 5400 6000

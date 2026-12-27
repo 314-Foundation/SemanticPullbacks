@@ -12,7 +12,7 @@ def get_default_kwargs():
         nn.LayerNorm: None,
         LayerNorm2d: None,
         nn.MultiheadAttention: 1.0,
-        PVTAttention: 1.0,
+        PVTAttention: 5.0,
     }
     pga_kwargs_counterfactual = {
         "alpha": 20,

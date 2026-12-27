@@ -77,10 +77,11 @@ class SurrogateActivation(FGIModule):
 
 
 class SurrogateReLU(SurrogateActivation, nn.ReLU):
-    def backward_gradient(self, x):
-        # return F.sigmoid(x / self.temperature)
+    leaky_relu_slope = None
 
-        # approximate expected gating
+    def backward_gradient(self, x):
+        if self.leaky_relu_slope is not None:
+            return torch.where(x > 0, torch.ones_like(x), torch.full_like(x, self.leaky_relu_slope))
         return normal_cdf(x, self.temperature)
 
 
@@ -309,6 +310,7 @@ def replace_modules_with_surrogates_(
     module,
     temperatures,
     standard_backward=False,
+    leaky_relu_slope=None,
 ):
     for name, child in module.named_children():
         base_cls = extract_base_class(child)
@@ -325,8 +327,12 @@ def replace_modules_with_surrogates_(
                     standard_backward=standard_backward,
                 )
 
+            if base_cls is nn.ReLU:
+                child.leaky_relu_slope = leaky_relu_slope
+
         replace_modules_with_surrogates_(
             child,
+            leaky_relu_slope=leaky_relu_slope,
             temperatures=temperatures,
             standard_backward=standard_backward,
         )
@@ -356,6 +362,7 @@ def soften_module_inplace_(
     temperatures=None,
     standard_backward=True,
     fill_default_temperatures=True,
+    leaky_relu_slope=None,
 ):
     if temperatures is None:
         temperatures = {}
@@ -367,6 +374,7 @@ def soften_module_inplace_(
 
     replace_modules_with_surrogates_(
         module,
+        leaky_relu_slope=leaky_relu_slope,
         temperatures=temperatures,
         standard_backward=standard_backward,
     )
