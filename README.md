@@ -68,7 +68,80 @@ comparisons, counterfactuals, and feature accentuations. Figures generated from
 these experiments are stored in `media/`. Use `notebooks/verify_results.ipynb`
 to inspect the saved results and reproduce the summary tables.
 
+### Optional comparison methods
+
+Both `evaluate_quantus.py` and `evaluate_focus.py` accept `--explainers` to
+select the complete list for a run. In Quantus this overrides the explainer
+list from `--test_mode` while keeping its smaller metric set.
+
+```bash
+python evaluate_quantus.py --output_file results/comparison --dataset imagenette --model_name resnet50 --batch_size 2 --n_batches 1 --test_mode --explainers Gradient SoftPullback GradCAM GuidedBackprop Occlusion
+```
+
+- `GradCAM` uses ResNet's last residual block (`layer4[-1]`), VGG's last
+  ReLU before pooling (`features[-2]`), or PVT-v2's final spatial stage
+  (`stages[-1]`). Other models default to the last registered Conv2d.
+  The map is rectified and upsampled bilinearly. Override `layer` in Python
+  with a module or its path in the wrapped model (e.g. `"1.layer4.2.conv3"`).
+- `GuidedBackprop` gates gradients at nn.ReLU modules. Omit it for GELU-only
+  architectures such as PVT. Functional ReLUs are unsupported.
+- Both evaluation scripts run `Occlusion` with 32×32 windows, stride 16 and
+  a zero baseline (169 masked images per 224×224 input). The score is the
+  target logit drop.
+- `RISE` uses 4000 random 7×7 grids, keep probability 0.5 and softmax scores.
+  It reuses the same masks for a given seed across metric calls.
+
+The last two methods can be expensive, especially with MaxSensitivity.
+Run the small synthetic CPU tests with `python -m unittest discover -s tests`.
+
 ## Additional experiments
+
+### Targeted counterfactuals
+
+Run 100 Imagenette validation images with the ten-class Imagenette head.
+The fast and full profiles include this job as `cf_eps`.
+
+```bash
+python evaluate_counterfactuals.py --output_file results/counterfactuals/imagenette_eps_100 --batch_size 20 --n_batches 5 --steps 10 --alpha 20 --eps 10 20 40 80 120 160 --seed 314
+```
+
+For each image, draw one target from 0–9 excluding the true label and all
+clean top-1 predictions. Use the same target across sources, methods and radii.
+The source and transfer classifiers all use ImagenetToImagenetteHead.
+
+GA and PA each take ten unconstrained L2-normalized steps of length
+`min(alpha, eps)`, giving 10 at epsilon 10 and 20 for the other radii. Scale the resulting direction separately per
+image and radius, solving for the requested L2 norm after clipping to [-1, 1].
+Large radii can amplify the original perturbation. An unreachable radius
+raises an error. Success, transfer to each other model and target logit gains
+are evaluated on every example, including failures on the source.
+
+The runner checkpoints per batch and saves `counterfactuals_eps_imagenette_10_20_40_80_120_160.pkl`
+and a summary CSV with paired PA minus GA means and 95% bootstrap intervals.
+Use a fresh output directory when changing radii or ascent settings.
+
+### PVT-v2-B1 component ablation
+
+Run the five single-backward variants on the same 1000 ImageNet validation
+images and 1000 Focus mosaics:
+
+```bash
+python evaluate_pvt_components.py --output_file results/ablations/pvt_components --batch_size 20 --n_batches 50 --seed 314
+```
+
+`Gradient` uses standard backward everywhere. `PB-GELU`, `PB-LayerNorm`
+and `PB-Attention` each switch on one family of pullback rules across all
+stages. `PB-All` activates all three. LayerNorm includes the norms inside
+attention modules. GELU and attention use temperature 1 throughout.
+The script checks first-batch logits against the original model and the
+standard-backward control, and resets random seeds before each run.
+
+The script saves per-example scores in `<output_file>.pkl` after each
+configuration. The `_paired_explainers.csv` and `_paired_explainers_table.csv`
+files report differences from Gradient and 95% paired bootstrap intervals.
+For a quick check, use a separate output prefix and add
+`--dataset imagenette --batch_size 2 --n_batches 1 --test_mode` to run only
+Faithfulness Correlation, Random Logit and Focus.
 
 ### Hyperparameter ablations
 
@@ -105,11 +178,10 @@ in two randomly chosen quadrants, and places one distractor image in each
 remaining quadrant. Each source image is resized to `112x112` before the four
 tiles are combined into a `224x224` model input.
 
-Because the attribution maps represent signed changes in an input space
-normalised to `[-1, 1]`, they are first converted into relevance maps using the
-element-wise input-attribution product. The resulting relevance maps are passed
-to the standard Quantus Focus metric with `abs=False` and `normalise=False`.
-Focus retains only positive input-attribution relevance and measures the share
+Focus uses the spatial relevance maps from GradCAM, Occlusion and RISE
+directly. For the other methods, including GuidedBackprop, the script uses
+the element-wise input-attribution product. Quantus Focus runs with
+`abs=False` and `normalise=False` and measures the share of positive relevance
 located in the two target quadrants, so the score remains in `[0, 1]`.
 
 For a visual smoke test, run `notebooks/focus.ipynb`. It prints the target
@@ -149,6 +221,23 @@ to one architecture; its source is inferred for the three models listed above.
 An explicit `--model_source` is supported only with a single model.
 
 ## Inspecting and comparing saved results
+
+Start with [rebuttal.ipynb](notebooks/rebuttal.ipynb) for new experiments.
+The default `RUN = []` reads results without loading models or rewriting files.
+
+1. Choose `PROFILE = "smoke"` (two Imagenette images) or `"full"` (1000
+   ImageNet images). The job list shows filenames under `results/rebuttal/<profile>/`.
+2. Set `RUN = ["cf_eps"]` for counterfactuals, `["pvt"]` for the component ablation,
+   or pick a baseline job from the list. For example, `focus_cam.resnet18`
+   runs Grad-CAM and Guided Backprop in the smoke profile. Occlusion runs
+   separately. Each job uses the kernel's Python and writes its own log.
+3. Reset `RUN = []` and refresh the results cells. To review a RunPod run
+   locally, copy the output folder with its pickles and CSVs, keeping the
+   filenames and timestamps, and select the same profile.
+
+Existing pickles are skipped, including **partial** checkpoints. Choose a new
+`OUT` directory to restart or change settings. To run a job outside Jupyter,
+print its command with `print(shlex.join(jobs["pvt"][0]))` on the target machine.
 
 Run `notebooks/verify_results.ipynb` to create the comparison tables and paired
 analyses from the saved files. Its input paths are explicit in the cells;

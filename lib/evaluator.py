@@ -14,15 +14,34 @@ from lib.attributions import (
     quantus_pullback_ascent_diff_explain_func,
     smoothgrad_explainer,
 )
+from lib.baseline_explainers import (
+    gradcam_explainer,
+    guided_backprop_explainer,
+    occlusion_explainer,
+    rise_explainer,
+)
 from lib.defaults import get_default_kwargs
 from lib.helpers import l2_normalize_batch_numpy
 from lib.metrics import FaithfulnessCorrelationPatches, InfidelityOptimalScaling
+
+
+def notebook_baselines(model, include_rise=False):
+    """Select comparison methods supported by the loaded backbone."""
+    names = []
+    if any(isinstance(module, torch.nn.ReLU) for module in model.modules()):
+        names.append("GuidedBackprop")
+    names.append("GradCAM")
+    names.append("Occlusion")
+    if include_rise:
+        names.append("RISE")
+    return names
 
 
 def default_explainers(
     filter_explainers=None,
     pga_kwargs_counterfactual=None,
     reduce_axes=False,
+    seed=314,
 ):
     temperatures, default_pga_kwargs_counterfactual, pga_kwargs_grad, pga_kwargs_adv = (
         get_default_kwargs()
@@ -226,7 +245,6 @@ def default_explainers(
         #     {"method": "Deconvolution", "reduce_axes": reduce_axes},
         # ),
         # "Lime": (quantus.explain, {"method": "Lime"}),  # way slower than others
-        # # "Occlusion": (quantus.explain, {"method": "Occlusion"}),  # very, very slow
         # "KernelShap": (quantus.explain, {"method": "KernelShap"}),  # slow and bad
         # "LRP": (
         #     quantus.explain,
@@ -247,9 +265,23 @@ def default_explainers(
     }
 
     if filter_explainers is not None:
-        explainers = {
-            name: explainers[name] for name in filter_explainers if name in explainers
-        }
+        # Opt in explicitly: perturbation methods are expensive, and guided
+        # backpropagation only applies to networks with ReLU modules.
+        explainers.update(
+            {
+                "GuidedBackprop": (guided_backprop_explainer, {}),
+                "GradCAM": (gradcam_explainer, {}),
+                "Occlusion": (
+                    occlusion_explainer,
+                    {"window": (32, 32), "stride": (16, 16)},
+                ),
+                "RISE": (rise_explainer, {"seed": seed}),
+            }
+        )
+        unknown = set(filter_explainers) - explainers.keys()
+        if unknown:
+            raise ValueError(f"Unknown explainers: {sorted(unknown)}")
+        explainers = {name: explainers[name] for name in filter_explainers}
 
     return explainers
 
@@ -482,7 +514,7 @@ class QuantusEvaluator:
 
         return results
 
-    def evaluate_loader(self, data_loader, n_batches=1) -> Dict[str, Dict[str, list]]:
+    def evaluate_loader(self, data_loader, n_batches=1, on_batch=None) -> Dict[str, Dict[str, list]]:
         all_results = {}
         for batch_idx, (x_batch, y_batch) in enumerate(data_loader):
 
@@ -507,6 +539,8 @@ class QuantusEvaluator:
                         all_results[metric_name][explainer_name] = []
                     all_results[metric_name][explainer_name].extend(scores)
 
+            if on_batch is not None:
+                on_batch(all_results)
             if batch_idx + 1 >= n_batches:
                 break
 

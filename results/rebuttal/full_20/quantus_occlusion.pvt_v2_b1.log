@@ -1,0 +1,10 @@
+Evaluating batch 1/1
+Precomputing attributions for explainer Occlusion
+Explainer Occlusion took 7.191 seconds.
+Evaluating metric infidelity with explainer Occlusion
+  0%|          | 0/1.0 [00:00<?, ?it/s]20it [00:07,  2.52it/s]                20it [00:07,  2.52it/s]
+Evaluating metric faithfulness_correlation with explainer Occlusion
+Evaluating metric monotonicity_correlation with explainer Occlusion
+Evaluating metric max_sensitivity with explainer Occlusion
+Evaluating metric random_logit with explainer Occlusion
+Results saved to /workspace/SemanticPullbacks/results/rebuttal/full_100/quantus_occlusion_model_name=pvt_v2_b1

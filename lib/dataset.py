@@ -123,14 +123,14 @@ class ConditionalTransform(nn.Module):
         return img
 
 
-def get_imagenette(download=False, size="160px", **kwargs):
+def get_imagenette(download=False, size="160px", *, imagenette_labels=False, **kwargs):
     return Imagenette(
         root="../data",
         split="val",  # or "train"
         size=size,  # can also be "320" or "full"
         download=download,
         transform=ConditionalTransform(),
-        target_transform=imagenette_label_to_imagenet,
+        target_transform=None if imagenette_labels else imagenette_label_to_imagenet,
     )
 
 
@@ -170,8 +170,8 @@ def get_examples(loader, classes=None):
     return images, labels
 
 
-def wrap_imagenet_model(model):
-    # return nn.Sequential(ImageNetNormalize(), model, ImagenetToImagenetteHead())
-    # return nn.Sequential(FromMyNormalizeToImageNet(), model, ImagenetToImagenetteHead())
-    return nn.Sequential(FromMyNormalizeToImageNet(), model)
-    # return model
+def wrap_imagenet_model(model, *, imagenette_head=False):
+    layers = [FromMyNormalizeToImageNet(), model]
+    if imagenette_head:
+        layers.append(ImagenetToImagenetteHead())
+    return nn.Sequential(*layers)

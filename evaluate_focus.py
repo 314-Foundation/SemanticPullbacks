@@ -12,6 +12,7 @@ import torch
 from quantus.functions.mosaic_func import build_single_mosaic
 from torch.nn import functional as F
 
+from lib.checkpoint import save_checkpoint
 from lib.defaults import get_default_kwargs
 from lib.evaluator import default_explainers
 from lib.setup import setup_notebook
@@ -239,6 +240,12 @@ def format_positions(positions):
     )
 
 
+def focus_relevance(explainer_name, images, attributions):
+    if explainer_name in {"GradCAM", "Occlusion", "RISE"}:
+        return attributions
+    return images * attributions
+
+
 def evaluate_mosaics(
     model,
     dataset,
@@ -274,7 +281,7 @@ def evaluate_mosaics(
                 device=device,
                 **explain_kwargs,
             )
-            relevances = mosaics.images * attributions
+            relevances = focus_relevance(explainer_name, mosaics.images, attributions)
             scores = metric(
                 model=model,
                 x_batch=mosaics.images,
@@ -308,7 +315,7 @@ def evaluate_mosaics(
                 )
 
         # Focus runs can be long, so checkpoint after each evaluation batch.
-        pd.DataFrame(rows).to_pickle(f"{output_file}.pkl")
+        save_checkpoint(pd.DataFrame(rows), f"{output_file}.pkl")
 
     return pd.DataFrame(rows)
 
@@ -331,11 +338,13 @@ def main(args):
     soften_module_inplace_(
         model,
         temperatures=temperatures,
-        standard_backward=False,
+        # Pullback explainers opt in per call. Standalone baselines use the
+        # ordinary forward, avoiding soft pooling on large occlusion batches.
+        standard_backward=True,
         fill_default_temperatures=True,
     )
 
-    explainers = default_explainers(EXPLAINER_NAMES)
+    explainers = default_explainers(args.explainers or EXPLAINER_NAMES, seed=args.seed)
     metric = quantus.Focus(
         abs=False,
         normalise=False,
@@ -370,6 +379,9 @@ if __name__ == "__main__":
         "--output_file",
         required=True,
         help="Output path without the extension or model name.",
+    )
+    parser.add_argument(
+        "--explainers", nargs="+", help="Run only the listed explainers."
     )
     parser.add_argument("--model_name", default="resnet50")
     parser.add_argument(

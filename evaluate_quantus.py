@@ -4,6 +4,7 @@ import os
 import pandas as pd
 import torch
 
+from lib.checkpoint import save_checkpoint
 from lib.defaults import get_default_kwargs
 from lib.evaluator import QuantusEvaluator, default_explainers, default_metrics
 from lib.setup import setup_notebook
@@ -45,8 +46,12 @@ def main(args):
     # metrics_filter = ["monotonicity_correlation", "faithfulness_correlation"]
     # metrics_filter = ["infidelity"]
 
-    explainers = default_explainers(explainers_filter)
+    explainers = default_explainers(args.explainers or explainers_filter, seed=args.seed)
     metrics = default_metrics(metrics_filter)
+    if getattr(args, "skip_max_sensitivity", False):
+        metrics.pop("max_sensitivity")
+    elif getattr(args, "only_max_sensitivity", False):
+        metrics = {"max_sensitivity": metrics["max_sensitivity"]}
 
     evaluator = QuantusEvaluator(
         model,
@@ -54,11 +59,14 @@ def main(args):
         explainers,
         device=device,
     )
-    results = evaluator.evaluate_loader(loader, n_batches=args.n_batches)
-
     output_file = f"{args.output_file}_model_name={args.model_name}"
-    df = evaluator.as_dataframe(results)
-    evaluator.save_results(df, output_file)
+    evaluator.evaluate_loader(
+        loader,
+        n_batches=args.n_batches,
+        on_batch=lambda scores: save_checkpoint(
+            evaluator.as_dataframe(scores), f"{output_file}.pkl"
+        ),
+    )
     print(f"Results saved to {output_file}")
 
 
@@ -71,6 +79,9 @@ if __name__ == "__main__":
         help="Path to save the results CSV file. Don't include .pkl extension nor the model name.",
     )
 
+    parser.add_argument(
+        "--explainers", nargs="+", help="Run only the listed explainers."
+    )
     parser.add_argument("--model_name", type=str, required=False, default="resnet50")
     parser.add_argument(
         "--model_source",
@@ -81,7 +92,10 @@ if __name__ == "__main__":
     )
     parser.add_argument("--batch_size", type=int, required=False, default=10)
     parser.add_argument("--n_batches", type=int, required=False, default=2)
-    parser.add_argument(
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--skip-max-sensitivity", action="store_true")
+    selection.add_argument("--only-max-sensitivity", action="store_true")
+    selection.add_argument(
         "--test_mode",
         action="store_true",
         help="If set, runs in test mode with fewer explainers and metrics for quick testing.",

@@ -1,0 +1,31 @@
+
+$ /usr/local/bin/python -u evaluate_counterfactuals.py --output_file /workspace/SemanticPullbacks/results/rebuttal/split_100/attempts/cf_eps-uzx3ha86/counterfactuals_eps_imagenette --dataset imagenette --batch_size 20 --seed 314 --n_batches 5 --steps 10 --alpha 20 --eps 20 40 80 120 --models resnet50 vgg11_bn pvt_v2_b1
+Device: cuda
+/usr/local/lib/python3.12/dist-packages/torchvision/models/_utils.py:207: UserWarning: The parameter 'pretrained' is deprecated since 0.13 and may be removed in the future, please use 'weights' instead.
+  warnings.warn(
+/usr/local/lib/python3.12/dist-packages/torchvision/models/_utils.py:222: UserWarning: Arguments other than a weight enum or `None` for 'weights' are deprecated since 0.13 and may be removed in the future. The current behavior is equivalent to passing `weights=ResNet50_Weights.IMAGENET1K_V1`. You can also use `weights=ResNet50_Weights.DEFAULT` to get the most up-to-date weights.
+  warnings.warn(msg)
+/usr/local/lib/python3.12/dist-packages/torchvision/models/_utils.py:222: UserWarning: Arguments other than a weight enum or `None` for 'weights' are deprecated since 0.13 and may be removed in the future. The current behavior is equivalent to passing `weights=VGG11_BN_Weights.IMAGENET1K_V1`. You can also use `weights=VGG11_BN_Weights.DEFAULT` to get the most up-to-date weights.
+  warnings.warn(msg)
+Saved batch 1/5 (20 images) to /workspace/SemanticPullbacks/results/rebuttal/split_100/attempts/cf_eps-uzx3ha86/counterfactuals_eps_imagenette.pkl
+Saved batch 2/5 (40 images) to /workspace/SemanticPullbacks/results/rebuttal/split_100/attempts/cf_eps-uzx3ha86/counterfactuals_eps_imagenette.pkl
+Saved batch 3/5 (60 images) to /workspace/SemanticPullbacks/results/rebuttal/split_100/attempts/cf_eps-uzx3ha86/counterfactuals_eps_imagenette.pkl
+Saved batch 4/5 (80 images) to /workspace/SemanticPullbacks/results/rebuttal/split_100/attempts/cf_eps-uzx3ha86/counterfactuals_eps_imagenette.pkl
+Saved batch 5/5 (100 images) to /workspace/SemanticPullbacks/results/rebuttal/split_100/attempts/cf_eps-uzx3ha86/counterfactuals_eps_imagenette.pkl
+Saved paired comparisons to /workspace/SemanticPullbacks/results/rebuttal/split_100/attempts/cf_eps-uzx3ha86/counterfactuals_eps_imagenette_summary.csv
+
+$ /usr/local/bin/python -u evaluate_counterfactuals.py --output_file /workspace/SemanticPullbacks/results/rebuttal/split_100/attempts/cf_eps-5zpk3ns9/counterfactuals_eps_imagenette_10_160 --dataset imagenette --batch_size 20 --seed 314 --n_batches 5 --steps 10 --alpha 20 --eps 10 20 40 80 160 --models resnet50 vgg11_bn pvt_v2_b1
+Device: cuda
+/usr/local/lib/python3.12/dist-packages/torchvision/models/_utils.py:207: UserWarning: The parameter 'pretrained' is deprecated since 0.13 and may be removed in the future, please use 'weights' instead.
+  warnings.warn(
+/usr/local/lib/python3.12/dist-packages/torchvision/models/_utils.py:222: UserWarning: Arguments other than a weight enum or `None` for 'weights' are deprecated since 0.13 and may be removed in the future. The current behavior is equivalent to passing `weights=ResNet50_Weights.IMAGENET1K_V1`. You can also use `weights=ResNet50_Weights.DEFAULT` to get the most up-to-date weights.
+  warnings.warn(msg)
+/usr/local/lib/python3.12/dist-packages/torchvision/models/_utils.py:222: UserWarning: Arguments other than a weight enum or `None` for 'weights' are deprecated since 0.13 and may be removed in the future. The current behavior is equivalent to passing `weights=VGG11_BN_Weights.IMAGENET1K_V1`. You can also use `weights=VGG11_BN_Weights.DEFAULT` to get the most up-to-date weights.
+  warnings.warn(msg)
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Saved batch 1/5 (20 images) to /workspace/SemanticPullbacks/results/rebuttal/split_100/attempts/cf_eps-5zpk3ns9/counterfactuals_eps_imagenette_10_160.pkl
+Saved batch 2/5 (40 images) to /workspace/SemanticPullbacks/results/rebuttal/split_100/attempts/cf_eps-5zpk3ns9/counterfactuals_eps_imagenette_10_160.pkl
+Saved batch 3/5 (60 images) to /workspace/SemanticPullbacks/results/rebuttal/split_100/attempts/cf_eps-5zpk3ns9/counterfactuals_eps_imagenette_10_160.pkl
+Saved batch 4/5 (80 images) to /workspace/SemanticPullbacks/results/rebuttal/split_100/attempts/cf_eps-5zpk3ns9/counterfactuals_eps_imagenette_10_160.pkl
+Saved batch 5/5 (100 images) to /workspace/SemanticPullbacks/results/rebuttal/split_100/attempts/cf_eps-5zpk3ns9/counterfactuals_eps_imagenette_10_160.pkl
+Saved paired comparisons to /workspace/SemanticPullbacks/results/rebuttal/split_100/attempts/cf_eps-5zpk3ns9/counterfactuals_eps_imagenette_10_160_summary.csv

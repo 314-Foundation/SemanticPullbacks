@@ -1,0 +1,29 @@
+2026-12-27 02:06:43,724 START pvt | log /workspace/SemanticPullbacks/results/rebuttal/split_20/pvt.log | checkpoints /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/pvt-3pvtax4j
+2026-12-27 02:10:11,271 DONE pvt
+2026-12-27 02:10:11,278 START cf_eps | log /workspace/SemanticPullbacks/results/rebuttal/split_20/cf_eps.log | checkpoints /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/cf_eps-c2dlq658
+2026-12-27 02:10:29,841 DONE cf_eps
+2026-12-27 02:10:29,848 START quantus_cam.resnet50 | log /workspace/SemanticPullbacks/results/rebuttal/split_20/quantus_cam.resnet50.log | checkpoints /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/quantus_cam.resnet50-3xyj5enc
+2026-12-27 02:11:35,520 DONE quantus_cam.resnet50
+2026-12-27 02:11:35,527 START focus_cam.resnet50 | log /workspace/SemanticPullbacks/results/rebuttal/split_20/focus_cam.resnet50.log | checkpoints /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/focus_cam.resnet50-2vb7svc6
+2026-12-27 02:11:50,382 DONE focus_cam.resnet50
+2026-12-27 02:11:50,388 START quantus_occlusion.resnet50_fast | log /workspace/SemanticPullbacks/results/rebuttal/split_20/quantus_occlusion.resnet50_fast.log | checkpoints /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/quantus_occlusion.resnet50_fast-4o7029eo
+2026-12-27 02:12:23,562 DONE quantus_occlusion.resnet50_fast
+2026-12-27 02:12:23,569 START focus_occlusion.resnet50 | log /workspace/SemanticPullbacks/results/rebuttal/split_20/focus_occlusion.resnet50.log | checkpoints /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/focus_occlusion.resnet50-fraa54sx
+2026-12-27 02:12:40,258 DONE focus_occlusion.resnet50
+2026-12-27 02:12:40,265 START quantus_cam.vgg11_bn | log /workspace/SemanticPullbacks/results/rebuttal/split_20/quantus_cam.vgg11_bn.log | checkpoints /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/quantus_cam.vgg11_bn-vjnpe_sy
+2026-12-27 02:13:49,158 DONE quantus_cam.vgg11_bn
+2026-12-27 02:13:49,165 START focus_cam.vgg11_bn | log /workspace/SemanticPullbacks/results/rebuttal/split_20/focus_cam.vgg11_bn.log | checkpoints /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/focus_cam.vgg11_bn-6k3ibymu
+2026-12-27 02:14:04,315 DONE focus_cam.vgg11_bn
+2026-12-27 02:14:04,323 START quantus_occlusion.vgg11_bn_fast | log /workspace/SemanticPullbacks/results/rebuttal/split_20/quantus_occlusion.vgg11_bn_fast.log | checkpoints /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/quantus_occlusion.vgg11_bn_fast-38oq992x
+2026-12-27 02:14:39,343 DONE quantus_occlusion.vgg11_bn_fast
+2026-12-27 02:14:39,349 START focus_occlusion.vgg11_bn | log /workspace/SemanticPullbacks/results/rebuttal/split_20/focus_occlusion.vgg11_bn.log | checkpoints /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/focus_occlusion.vgg11_bn-fm6zldo0
+2026-12-27 02:14:56,079 DONE focus_occlusion.vgg11_bn
+2026-12-27 02:14:56,084 START quantus_cam.pvt_v2_b1 | log /workspace/SemanticPullbacks/results/rebuttal/split_20/quantus_cam.pvt_v2_b1.log | checkpoints /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/quantus_cam.pvt_v2_b1-7xyr4m17
+2026-12-27 02:15:29,647 DONE quantus_cam.pvt_v2_b1
+2026-12-27 02:15:29,652 START focus_cam.pvt_v2_b1 | log /workspace/SemanticPullbacks/results/rebuttal/split_20/focus_cam.pvt_v2_b1.log | checkpoints /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/focus_cam.pvt_v2_b1-cki9qe_p
+2026-12-27 02:15:42,472 DONE focus_cam.pvt_v2_b1
+2026-12-27 02:15:42,477 START quantus_occlusion.pvt_v2_b1_fast | log /workspace/SemanticPullbacks/results/rebuttal/split_20/quantus_occlusion.pvt_v2_b1_fast.log | checkpoints /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/quantus_occlusion.pvt_v2_b1_fast-nsxpnnce
+2026-12-27 02:16:17,667 DONE quantus_occlusion.pvt_v2_b1_fast
+2026-12-27 02:16:17,673 START focus_occlusion.pvt_v2_b1 | log /workspace/SemanticPullbacks/results/rebuttal/split_20/focus_occlusion.pvt_v2_b1.log | checkpoints /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/focus_occlusion.pvt_v2_b1-mwogl5ro
+2026-12-27 02:16:34,252 DONE focus_occlusion.pvt_v2_b1
+2026-12-27 02:16:34,254 All jobs complete

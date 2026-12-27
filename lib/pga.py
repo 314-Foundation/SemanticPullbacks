@@ -66,10 +66,8 @@ class PGA(Attack):
                 max=self.clip_max + self.clip_margin,
             ).detach()
 
-    def forward(self, images, labels):
-        r"""
-        Overridden.
-        """
+    def forward(self, images, labels, *, on_step=None):
+        """Optionally report each projected iterate to on_step(step, images)."""
 
         images = images.clone().detach().to(self.device)
         labels = labels.clone().detach().to(self.device)
@@ -132,6 +130,9 @@ class PGA(Attack):
 
             if (i + 1) % self.clip_every_n_steps == 0:
                 self.clip_images_(adv_images)
+
+            if on_step is not None:
+                on_step(i + 1, adv_images.detach())
 
         # self.model.zero_grad()
 

@@ -1,0 +1,15 @@
+
+$ /usr/local/bin/python -u evaluate_quantus.py --output_file /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/quantus_occlusion.vgg11_bn_fast-38oq992x/quantus_occlusion_fast --dataset imagenet --batch_size 20 --seed 314 --model_name vgg11_bn --model_source torchvision --explainers Occlusion --n_batches 1 --skip-max-sensitivity
+/usr/local/lib/python3.12/dist-packages/torchvision/models/_utils.py:207: UserWarning: The parameter 'pretrained' is deprecated since 0.13 and may be removed in the future, please use 'weights' instead.
+  warnings.warn(
+/usr/local/lib/python3.12/dist-packages/torchvision/models/_utils.py:222: UserWarning: Arguments other than a weight enum or `None` for 'weights' are deprecated since 0.13 and may be removed in the future. The current behavior is equivalent to passing `weights=VGG11_BN_Weights.IMAGENET1K_V1`. You can also use `weights=VGG11_BN_Weights.DEFAULT` to get the most up-to-date weights.
+  warnings.warn(msg)
+Evaluating batch 1/1
+Precomputing attributions for explainer Occlusion
+Explainer Occlusion took 3.169 seconds.
+Evaluating metric infidelity with explainer Occlusion
+  0%|          | 0/1.0 [00:00<?, ?it/s]20it [00:02,  7.27it/s]                20it [00:02,  7.27it/s]
+Evaluating metric faithfulness_correlation with explainer Occlusion
+Evaluating metric monotonicity_correlation with explainer Occlusion
+Evaluating metric random_logit with explainer Occlusion
+Results saved to /workspace/SemanticPullbacks/results/rebuttal/split_20/attempts/quantus_occlusion.vgg11_bn_fast-38oq992x/quantus_occlusion_fast_model_name=vgg11_bn

@@ -1,0 +1,1 @@
+evaluate_pvt_components.py --dataset imagenet --batch_size 20 --seed 314 --n_batches 1

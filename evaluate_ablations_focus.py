@@ -131,7 +131,7 @@ def take_focus_batches(dataset, n_batches, batch_size, seed):
     ]
 
 
-def evaluate_focus_batches(model, batches, explainers, metric, device):
+def evaluate_focus_batches(model, batches, explainers, metric, device, on_batch=None):
     results = {"focus": {name: [] for name in explainers}}
     for batch_index, mosaics in enumerate(batches, start=1):
         print(f"Evaluating Focus batch {batch_index}/{len(batches)}")
@@ -152,6 +152,8 @@ def evaluate_focus_batches(model, batches, explainers, metric, device):
                 device=device,
             )
             results["focus"][name].extend(float(score) for score in scores)
+        if on_batch is not None:
+            on_batch(results)
     return results
 
 

@@ -1,0 +1,22 @@
+/usr/local/lib/python3.12/dist-packages/torchvision/models/_utils.py:207: UserWarning: The parameter 'pretrained' is deprecated since 0.13 and may be removed in the future, please use 'weights' instead.
+  warnings.warn(
+/usr/local/lib/python3.12/dist-packages/torchvision/models/_utils.py:222: UserWarning: Arguments other than a weight enum or `None` for 'weights' are deprecated since 0.13 and may be removed in the future. The current behavior is equivalent to passing `weights=ResNet50_Weights.IMAGENET1K_V1`. You can also use `weights=ResNet50_Weights.DEFAULT` to get the most up-to-date weights.
+  warnings.warn(msg)
+Evaluating batch 1/1
+Precomputing attributions for explainer GradCAM
+Explainer GradCAM took 0.580 seconds.
+Precomputing attributions for explainer GuidedBackprop
+Explainer GuidedBackprop took 0.313 seconds.
+Evaluating metric infidelity with explainer GradCAM
+  0%|          | 0/1.0 [00:00<?, ?it/s]20it [00:07,  2.85it/s]                20it [00:07,  2.85it/s]
+Evaluating metric infidelity with explainer GuidedBackprop
+  0%|          | 0/1.0 [00:00<?, ?it/s]20it [00:07,  2.73it/s]                20it [00:07,  2.73it/s]
+Evaluating metric faithfulness_correlation with explainer GradCAM
+Evaluating metric faithfulness_correlation with explainer GuidedBackprop
+Evaluating metric monotonicity_correlation with explainer GradCAM
+Evaluating metric monotonicity_correlation with explainer GuidedBackprop
+Evaluating metric max_sensitivity with explainer GradCAM
+Evaluating metric max_sensitivity with explainer GuidedBackprop
+Evaluating metric random_logit with explainer GradCAM
+Evaluating metric random_logit with explainer GuidedBackprop
+Results saved to /workspace/SemanticPullbacks/results/rebuttal/full_100/quantus_cam_model_name=resnet50
